@@ -34,6 +34,7 @@ Debuffs after combat on Forever
 Health text and buff settings on Forever
 ---------------------------------------
   - Current health and Deficit use the selected number format, including K/M abbreviations and Auto. Deficit uses the client's missing-health API and keeps the minus sign; at full health it can display -0. Include percent remains an independent setting.
+  - Include max health (Skins > Frames > Bar Text > Health, below Include percent) shows Current health as current/max, both in the selected number format. It applies only when health is shown as health, and works with Include percent.
   - Open Skins > Frames > Icons > Native auras (Aure native in Italian). These options apply globally to all frames and skins, so this tab does not show the frame selector or Copy to frames controls.
   - On Forever, ordinary bars use legacy buff icons outside combat and native buff rows in combat. Their first-row count follows the skin's Max icons and the global Buff icon cap; zero disables the row. Debuffs likewise respect Max icons and Debuff icon cap.
   - Native Custom Buffs honor Self/Everyone through separate groups without duplicating your own casts. With both scopes configured, Everyone reserves half the existing icon slots (rounded up), and Self receives the rest; unused reserved slots cannot be borrowed. My Class keeps its existing player-only native limitation.

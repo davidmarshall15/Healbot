@@ -9458,6 +9458,20 @@ function HealBot_Options_HealthIncludePercent_OnClick(self)
     end
 end
 
+function HealBot_Options_HealthIncludeMax_OnClick(self)
+      --HealBot_setCall("HealBot_Options_HealthIncludeMax_OnClick")
+    if hbv_Skins_GetFrameBoolean("BarText", "HLTHINCMAX", hb_lVars["Frame"])~=self:GetChecked() then
+        hbv_Skins_SetFrameVar(self:GetChecked(), "BarText", "HLTHINCMAX", hb_lVars["Frame"])
+        if HealBot_Action_FrameIsVisible(hb_lVars["Frame"]) then 
+            if hb_lVars["TestBarsOn"] then
+                HealBot_Timers_Set("SKINS","UpdateTextButtons")
+            else
+                HealBot_Options_HealthUpdateText()
+            end
+        end
+    end
+end
+
 function HealBot_Options_HealthInVehicleShowPlayer_OnClick(self)
       --HealBot_setCall("HealBot_Options_HealthInVehicleShowPlayer_OnClick")
     if hbv_Skins_GetFrameBoolean("BarText", "HLTHINVEHSHOWPLAYER", hb_lVars["Frame"])~=self:GetChecked() then
@@ -15033,6 +15047,7 @@ function HealBot_Options_CopyTab2Frames(frame, tab)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "NUMFORMAT1", f), "BarText", "NUMFORMAT1", frame)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "NUMFORMAT2", f), "BarText", "NUMFORMAT2", frame)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", f), "BarText", "HLTHTYPE", frame)
+        hbv_Skins_SetFrameVar(hbv_Skins_GetFrameBoolean("BarText", "HLTHINCMAX", f), "BarText", "HLTHINCMAX", frame)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "HFONT", f), "BarText", "HFONT", frame)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "HHEIGHT", f), "BarText", "HHEIGHT", frame)
         hbv_Skins_SetFrameVar(hbv_Skins_GetFrameVar("BarText", "HOFFSET2", f), "BarText", "HOFFSET2", frame)
@@ -28307,6 +28322,8 @@ function HealBot_Options_SkinsFramesTextHealthTextTab(tab)
         HealBot_Options_SetText(HealBot_Options_HideHealthOnMax,HEALBOT_OPTIONS_HIDEHEALTHONMAX)
         HealBot_Options_HealthIncludePercent:SetChecked(hbv_Skins_GetFrameBoolean("BarText", "HLTHINCPTC", hb_lVars["Frame"]))
         HealBot_Options_SetText(HealBot_Options_HealthIncludePercent,HEALBOT_OPTIONS_HEALTHINCPERCENT)
+        HealBot_Options_HealthIncludeMax:SetChecked(hbv_Skins_GetFrameBoolean("BarText", "HLTHINCMAX", hb_lVars["Frame"]))
+        HealBot_Options_SetText(HealBot_Options_HealthIncludeMax,HEALBOT_OPTIONS_HEALTHINCMAX)
         HealBot_Options_HealthInVehicleShowPlayer:SetChecked(hbv_Skins_GetFrameBoolean("BarText", "HLTHINVEHSHOWPLAYER", hb_lVars["Frame"]))
         HealBot_Options_SetText(HealBot_Options_HealthInVehicleShowPlayer,HEALBOT_OPTIONS_HEALTHINVEHSHOWPLAYER)
         HealBot_Options_BarHealthType.initialize=HealBot_Options_BarHealthType_DropDown

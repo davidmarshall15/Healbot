@@ -319,10 +319,11 @@ local function Paint(row,event,info)
     local healthText=""
     if showHealth then
         local healthType=Get("BarText","HLTHTYPE")
+        local withMax=healthType==1 and hbv_Skins_GetFrameBoolean("BarText","HLTHINCMAX",frame)
         if healthType==1 and hbv_Skins_GetFrameBoolean("BarText","HLTHINCPTC",frame) then
-            healthText=string.format("%d  %d%%",health,percent)
+            healthText=withMax and string.format("%d/%d  %d%%",health,maximum,percent) or string.format("%d  %d%%",health,percent)
         elseif healthType==1 then
-            healthText=string.format("%d",health)
+            healthText=withMax and string.format("%d/%d",health,maximum) or string.format("%d",health)
         else
             healthText=string.format("%d%%",percent)
         end

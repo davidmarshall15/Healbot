@@ -61,7 +61,8 @@ mocks still do not reproduce the client's full security system.
 The opacity and tooltip suites execute the corresponding real refresh functions
 with mock client data. Tooltip cases cover protected current/max health and mana,
 hidden health, readable health clamping, and legacy versus modern formatting.
-The health-text suite covers the modern Include percent setting, independent
+The health-text suite covers the modern Include percent and Include max health
+settings (current/max, alone or with the percentage, protected values), independent
 protected HP/percentage values, precision from the selected text frame, and
 unchanged HP-only/percentage-only modes. Mock native formatting propagates
 protected text while Lua arithmetic and inspection are rejected.

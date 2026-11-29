@@ -22982,6 +22982,20 @@
                                   <OnLeave>HealBot_Options_Show_Help("HEALBARSTXTINCPTC",false)</OnLeave>
                                 </Scripts>
                               </CheckButton>
+                              <CheckButton name="HealBot_Options_HealthIncludeMax" inherits="HealBotUIPanelCheckButton">
+                                <Anchors>
+                                  <Anchor point="TOPLEFT" relativeTo="HealBot_Options_HealthIncludePercent" relativePoint="BOTTOMLEFT">
+                                    <Offset>
+                                      <AbsDimension x="0" y="-2" />
+                                    </Offset>
+                                  </Anchor>
+                                </Anchors>
+                                <Scripts>
+                                  <OnClick>HealBot_Options_HealthIncludeMax_OnClick(self)</OnClick>
+                                  <OnEnter>HealBot_Options_Show_Help("HEALBARSTXTINCMAX",true)</OnEnter>
+                                  <OnLeave>HealBot_Options_Show_Help("HEALBARSTXTINCMAX",false)</OnLeave>
+                                </Scripts>
+                              </CheckButton>
                               <CheckButton name="HealBot_Options_HealthInVehicleShowPlayer" inherits="HealBotUIPanelCheckButton">
                                 <Anchors>
                                   <Anchor point="TOPLEFT" relativeTo="HealBot_Options_BarHealthNumFormat1" relativePoint="TOPLEFT">
@@ -23000,7 +23014,7 @@
                                 <Anchors>
                                   <Anchor point="TOP" relativeTo="HealBot_Options_BarHealthNumFormat1" relativePoint="BOTTOM">
                                     <Offset>
-                                      <AbsDimension x="34" y="-50" />
+                                      <AbsDimension x="34" y="-78" />
                                     </Offset>
                                   </Anchor>
                                 </Anchors>

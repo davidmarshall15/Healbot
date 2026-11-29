@@ -833,7 +833,12 @@ function HealBot_Text_DoSetHealthText(button, IgnoreInHeals, force)
         local healthType=hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol)
         local missingHealth=healthType==2 and UnitHealthMissing and button.unit
         if healthType == 1 then
-            button.text.healthcomplete=hbNumFormats["SurroundLeft"][button.framecol] .. HealBot_Text_NativeHealthNumber(button.health.current,button.framecol) .. hbNumFormats["SurroundRight"][button.framecol]
+            local healthNumber=HealBot_Text_NativeHealthNumber(button.health.current,button.framecol)
+            -- Include max health: "current/max". Concatenation keeps protected values intact.
+            if hbv_Skins_GetFrameBoolean("BarText", "HLTHINCMAX", button.framecol) then
+                healthNumber=healthNumber .. "/" .. HealBot_Text_NativeHealthNumber(button.health.max,button.framecol)
+            end
+            button.text.healthcomplete=hbNumFormats["SurroundLeft"][button.framecol] .. healthNumber .. hbNumFormats["SurroundRight"][button.framecol]
         elseif missingHealth then
             button.text.healthcomplete=hbNumFormats["SurroundLeft"][button.framecol] .. "-" .. HealBot_Text_NativeHealthNumber(UnitHealthMissing(button.unit, false),button.framecol) .. hbNumFormats["SurroundRight"][button.framecol]
         end
@@ -876,8 +881,15 @@ function HealBot_Text_DoSetHealthText(button, IgnoreInHeals, force)
                     vHealthTextTotal=button.health.max
                 end
                 tHealthConcat[2]=HealBot_Text_shortHealTxt(vHealthTextTotal, button.framecol, hbBarHealthTextLen[button.framecol])
-                tHealthConcat[3]=hbNumFormats["SurroundRight"][button.framecol]
-                vHealthTextConcatIndex=3
+                if hbv_Skins_GetFrameBoolean("BarText", "HLTHINCMAX", button.framecol) then
+                    tHealthConcat[3]="/"
+                    tHealthConcat[4]=HealBot_Text_shortHealTxt(button.health.max, button.framecol, hbBarHealthTextLen[button.framecol])
+                    tHealthConcat[5]=hbNumFormats["SurroundRight"][button.framecol]
+                    vHealthTextConcatIndex=5
+                else
+                    tHealthConcat[3]=hbNumFormats["SurroundRight"][button.framecol]
+                    vHealthTextConcatIndex=3
+                end
             elseif hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol) == 2 then
                 if hbv_Skins_GetFrameVar("BarText", "INCHEALS", button.framecol) == 2 then
                     if hbv_Skins_GetFrameVar("BarText", "INCABSORBS", button.framecol) == 2 then
