@@ -812,7 +812,7 @@ local function HBCA_SameLayout(a, b)
     return true
 end
 
-local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve)
+local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve, buffSize)
     local mode=HBCA_WeakenedSoulMode(g)
     if not mode or g.CombatAurasDebuffs<1 then return end
 
@@ -827,6 +827,17 @@ local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve)
     local layout=HBCA_SkinLayout(button,"db",set,groupReserve)
     layout.weakenedSoulMode=mode
     layout.iconSet=set
+    if not groupReserve then
+        -- Follow the skin's name-line anchor and Buff Icon Set 1 size.
+        local refs=button.gref
+        local nameText=refs and refs.txt and refs.txt.text
+        layout.size=buffSize
+        layout.point="BOTTOM"
+        layout.relative=nameText or (refs and refs.Bar) or button
+        layout.relativePoint="TOP"
+        layout.x,layout.y=0,1
+        return layout
+    end
     local sharesMain=set==1 or (layout.point==dbLayout.point and layout.relative==dbLayout.relative
         and layout.relativePoint==dbLayout.relativePoint and layout.x==dbLayout.x and layout.y==dbLayout.y)
     local rowLayout, rowSet, occupied=layout,set,0
@@ -1932,7 +1943,7 @@ local function HBCA_Attach(button, context)
         dbLayout.dispelSignature=signature
         dbLayout.dispelTypes=types
         dbLayout.excludedSpellIDs, dbLayout.exclusionSignature=HBCA_DebuffExclusions()
-        weakenedSoulLayout=HBCA_WeakenedSoulLayout(button,g,dbLayout)
+        weakenedSoulLayout=HBCA_WeakenedSoulLayout(button,g,dbLayout,false,hotLayout.size)
     end
     local extraLayouts={}
     for set=2,3 do
