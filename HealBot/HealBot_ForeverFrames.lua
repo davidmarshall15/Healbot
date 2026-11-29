@@ -204,7 +204,16 @@ local function RefreshDebuffColors()
     return true
 end
 
-local function CreateDebuffOverlay(button, filter, types)
+local function CreateDebuffBorderEdge(frame, bar, point, opposite, horizontal)
+    local edge=frame:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint(point, bar, point)
+    edge:SetPoint(opposite, bar, opposite)
+    if horizontal then edge:SetHeight(2) else edge:SetWidth(2) end
+    edge:SetColorTexture(1,1,1,1)
+    return edge
+end
+
+local function CreateDebuffOverlay(button, filter, types, border)
     local container=CreateFrame("AuraContainer", nil, button, "CustomAuraContainerTemplate")
     container:Hide()
     container:SetPoint("TOPLEFT", button.gref["Bar"], "TOPLEFT")
@@ -221,19 +230,34 @@ local function CreateDebuffOverlay(button, filter, types)
                 frame:SetSize(1,1)
                 frame:SetMouseClickEnabled(false)
                 frame:SetMouseMotionEnabled(false)
-                local texture=frame:CreateTexture(nil, "ARTWORK")
-                texture:SetAllPoints(button.gref["Bar"]:GetStatusBarTexture())
-                texture:SetColorTexture(1,1,1,1)
+                local bar=button.gref["Bar"]
+                local textures
+                if border then
+                    if not frame.AddDispelTypeTexture then return end
+                    textures={
+                        CreateDebuffBorderEdge(frame, bar, "TOPLEFT", "TOPRIGHT", true),
+                        CreateDebuffBorderEdge(frame, bar, "BOTTOMLEFT", "BOTTOMRIGHT", true),
+                        CreateDebuffBorderEdge(frame, bar, "TOPLEFT", "BOTTOMLEFT", false),
+                        CreateDebuffBorderEdge(frame, bar, "TOPRIGHT", "BOTTOMRIGHT", false),
+                    }
+                else
+                    local texture=frame:CreateTexture(nil, "ARTWORK")
+                    texture:SetAllPoints(bar:GetStatusBarTexture())
+                    texture:SetColorTexture(1,1,1,1)
+                    textures={texture}
+                end
                 local options={style=Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
                                customDispelColorMap=dispelColors}
-                if frame.AddDispelTypeTexture then
-                    frame:AddDispelTypeTexture(texture, options)
-                else
-                    frame:SetAuraBorder(texture, options)
+                for _,texture in ipairs(textures) do
+                    if frame.AddDispelTypeTexture then
+                        frame:AddDispelTypeTexture(texture, options)
+                    else
+                        frame:SetAuraBorder(texture, options)
+                    end
                 end
-                -- This group has one frame. Keep its output texture to reapply
+                -- This group has one frame. Keep its output textures to reapply
                 -- changed colors without allocating a replacement aura group.
-                container.foreverColorFrame,container.foreverColorTexture=frame,texture
+                container.foreverColorFrame,container.foreverColorTextures=frame,textures
             end,
         })
         container:SetEnabled(true)
@@ -270,6 +294,7 @@ function HealBot_Forever_UpdateDebuffOverlay(button)
     -- to keep a disabled overlay visible until another aura scan occurs.
     local cures=HealBot_Config_Cures
     local barMode=HealBot_Globals.CustomDebuffsShowBarCol.DEFAULT or 4
+    local border=barMode==5
     local state=button.aura and button.aura.debuff
     local publicWinner=state and state.scanUnit==button.unit and state.scanCombat==(not not inCombat)
         and (state.publicUnit==button.unit or (not HealBot_issecretvalue(state.id) and type(state.id)=="number" and state.id>0))
@@ -277,12 +302,12 @@ function HealBot_Forever_UpdateDebuffOverlay(button)
         and not publicWinner and not button.foreverScopeDirty and not button.foreverDebuffScopeEmpty
         and button.foreverDebuffUnit==button.unit and (inCombat or HealBot_Globals.CombatAurasPersistDebuffs~=false)
         and HealBot_Forever_DebuffsEnabled() and cures.CDCshownHB and
-        (barMode==3 or barMode==4) and not button.special.unit and
+        (barMode==3 or barMode==4 or border) and button.foreverDebuffBorder==border and not button.special.unit and
         button.status.current<HealBot_Unit_Status["PLUGINBARCOL"] and
         HealBot_Range_WarnInRange(button, nil, cures.WarnRange_Bar)
     local dispelOnly=cures.CDCshownHBDispelOnly or cures.IgnoreCannotDispell
     local selected=dispelOnly and "dispel" or "all"
-    button.foreverDebuffHandoff=enabled and button.unit or nil
+    button.foreverDebuffHandoff=enabled and not border and button.unit or nil
     local alpha=button.status.alpha
     local publicAlpha=not HealBot_issecretvalue(alpha)
     for key, container in pairs(overlays) do
@@ -302,8 +327,9 @@ end
 local function RefreshDebuffOverlays(button)
     if not dispelColors then RefreshDebuffColors() end
     local types,signature,scoped=HealBot_Forever_GetDebuffTypes()
+    local border=HealBot_Globals.CustomDebuffsShowBarCol.DEFAULT==5
     button.foreverDebuffTypes,button.foreverDebuffScoped=types,scoped
-    local rebuild=button.foreverDebuffSignature~=signature
+    local rebuild=button.foreverDebuffSignature~=signature or button.foreverDebuffBorder~=border
     local recolor=button.foreverDebuffs and button.foreverColors~=dispelColors
     if InCombatLockdown() then
         button.foreverDebuffDirty=rebuild or recolor
@@ -313,14 +339,16 @@ local function RefreshDebuffOverlays(button)
     if recolor and not rebuild then
         local options={style=Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,customDispelColorMap=dispelColors}
         for _,container in pairs(button.foreverDebuffs) do
-            local frame,texture=container.foreverColorFrame,container.foreverColorTexture
+            local frame,textures=container.foreverColorFrame,container.foreverColorTextures
             if frame then
                 local ok=pcall(function()
-                    if frame.AddDispelTypeTexture then
-                        frame:RemoveDispelTypeTexture(texture)
-                        frame:AddDispelTypeTexture(texture,options)
-                    else
-                        frame:SetAuraBorder(texture,options)
+                    for _,texture in ipairs(textures) do
+                        if frame.AddDispelTypeTexture then
+                            frame:RemoveDispelTypeTexture(texture)
+                            frame:AddDispelTypeTexture(texture,options)
+                        else
+                            frame:SetAuraBorder(texture,options)
+                        end
                     end
                     container:UpdateAllAuras()
                 end)
@@ -338,11 +366,12 @@ local function RefreshDebuffOverlays(button)
         button.foreverDebuffSignature=signature
     end
     button.foreverDebuffDirty=false
+    button.foreverDebuffBorder=border
     if signature~="" and not button.foreverDebuffs and not auraError then
         local overlays={}
         local ok, err=pcall(function()
-            overlays.all=CreateDebuffOverlay(button, "HARMFUL", types)
-            overlays.dispel=CreateDebuffOverlay(button, "HARMFUL|RAID", types)
+            overlays.all=CreateDebuffOverlay(button, "HARMFUL", types, border)
+            overlays.dispel=CreateDebuffOverlay(button, "HARMFUL|RAID", types, border)
         end)
         if ok then
             button.foreverDebuffs=overlays
@@ -451,6 +480,15 @@ end
 hooksecurefunc("HealBot_Options_Debuff_Reset", function()
     RefreshDebuffColors()
     RefreshActiveDebuffOverlays()
+end)
+hooksecurefunc("HealBot_Options_CDCUpdateAll", function()
+    local border=HealBot_Globals.CustomDebuffsShowBarCol.DEFAULT==5
+    for button in pairs(active) do
+        if button.foreverDebuffDirty or button.foreverDebuffBorder~=border then
+            RefreshDebuffOverlays(button)
+            HealBot_Forever_UpdateDebuffOverlay(button)
+        end
+    end
 end)
 hooksecurefunc("HealBot_SetCDCBarColours", function()
     if RefreshDebuffColors() then RefreshActiveDebuffOverlays() end

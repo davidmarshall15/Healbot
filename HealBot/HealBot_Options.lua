@@ -11778,6 +11778,88 @@ function HealBot_Options_LoadProfileCheckSpec(id)
     end
 end
 
+local function ReadSpellLoadout(id)
+    local saved=HealBot_Spell_Loadouts[id]
+    local profile=saved and HealBot_Util_Deserialize(saved)
+    if type(profile)=="table" then return profile end
+end
+
+local function CopySpellLoadout(profile)
+    local config=HealBot_Options_copyTable(profile)
+    for key,default in pairs(HealBot_Config_SpellsDefaults) do
+        if config[key]==nil then
+            config[key]=type(default)=="table" and HealBot_Options_copyTable(default) or default
+        end
+    end
+    return config
+end
+
+local function FilterMigratedForeverSpells(profile)
+    local isKnown=C_SpellBook and C_SpellBook.IsSpellKnown
+    if not isKnown then return end
+    local playerBank=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+    for _,combo in ipairs({profile.EnabledKeyCombo,profile.EnemyKeyCombo,profile.EmergKeyCombo}) do
+        for key,binding in pairs(combo) do
+            if type(binding)=="string" then
+                local spellID=tonumber(binding:match("^S:(%d+)%^"))
+                local plainRank,exactRank
+                if not spellID then
+                    local name,rank=binding:match("^(.-)%s*(%([^()]+%))$")
+                    local rankNumber=rank and tonumber(rank:match("%d+"))
+                    if rankNumber and HEALBOT_RANK[rankNumber]==rank and GetMacroIndexByName(binding)==0 then
+                        -- Older profiles can store an unavailable ranked spell as its plain text.
+                        plainRank=true
+                        exactRank=HealBot_Spell_Names[binding] or HealBot_WoWAPI_SpellId(binding)
+                        spellID=exactRank or HealBot_Spell_Names[name] or HealBot_WoWAPI_SpellId(name)
+                    end
+                end
+                if spellID then
+                    local ok,known=pcall(isKnown,spellID,playerBank)
+                    if ok and not HealBot_issecretvalue(known) then
+                        if known==false then
+                            combo[key]=nil
+                        elseif known and exactRank then
+                            combo[key]="S:"..spellID.."^"..binding
+                        end
+                    end
+                elseif plainRank then
+                    combo[key]=nil
+                end
+            end
+        end
+    end
+end
+
+local function LoadForeverCharacterSpellProfile(id)
+    local saved=ReadSpellLoadout(id)
+    if not saved then
+        -- Keep the old spec profiles intact. If none exists, save the shared
+        -- configuration once so a later first visit has the same starting point.
+        local seedKey="Forever:seed"
+        local seed=ReadSpellLoadout(HealBot_Action_GetSpecID()) or ReadSpellLoadout(1) or ReadSpellLoadout(seedKey)
+        if not seed then
+            seed=HealBot_Config_Spells
+            HealBot_Spell_Loadouts[seedKey]=HealBot_Util_Serialize(seed,true)
+        end
+        saved=CopySpellLoadout(seed)
+        FilterMigratedForeverSpells(saved)
+        HealBot_Spell_Loadouts[id]=HealBot_Util_Serialize(saved,true)
+    else
+        saved=CopySpellLoadout(saved)
+    end
+    -- Replacing the whole profile prevents empty bindings from inheriting the
+    -- other talent group's spells, targets or key modifiers.
+    HealBot_Config_Spells=saved
+    HealBot_Action_ClearSpellCache()
+    if HealBot_Options:IsVisible() and hb_lVars["SpellsTabOpenWarnId"]>0 then
+        hb_lVars["RefreshingForeverSpellLoadout"]=true
+        HealBot_Options_ComboClass_Text()
+        hb_lVars["RefreshingForeverSpellLoadout"]=nil
+        HealBot_Options_InitBinds()
+        UIDropDownMenu_SetText(HealBot_Options_ButtonCastMethod,HealBot_Options_ButtonCastMethod_List[saved.ButtonCastMethod])
+    end
+end
+
 function HealBot_Options_LoadProfile()
       --HealBot_setCall("HealBot_Options_LoadProfile")
       
@@ -11832,8 +11914,11 @@ function HealBot_Options_LoadProfile()
                 end
             end
         end
-        if HealBot_Spell_Loadouts[HealBot_Action_GetSpecID()] then
-            HealBot_Options_LoadProfileCheckSpec(HealBot_Action_GetSpecID())
+        local loadout=HealBot_Action_GetSpellLoadoutID()
+        if HEALBOT_FOREVER and HealBot_Config.Profile==1 and type(loadout)=="string" then
+            LoadForeverCharacterSpellProfile(loadout)
+        elseif HealBot_Spell_Loadouts[loadout] then
+            HealBot_Options_LoadProfileCheckSpec(loadout)
         end
         HealBot_Update_Skins()
         HealBot_Timers_InitExtraOptions()
@@ -11924,7 +12009,10 @@ function HealBot_Options_SaveSpellsProfile(cType)
                     HealBot_Class_Cures[HealBot_Data["PCLASSTRIM"]]=dat
                 end
             end
-            HealBot_Spell_Loadouts[HealBot_Action_GetSpecID()]=HealBot_Util_Serialize(HealBot_Config_Spells, true)--HealBot_Options_copyTable(HealBot_Config_Spells)
+            local loadout=HealBot_Action_GetSpellLoadoutID()
+            if not HEALBOT_FOREVER or HealBot_Config.Profile~=1 or type(loadout)=="string" then
+                HealBot_Spell_Loadouts[loadout]=HealBot_Util_Serialize(HealBot_Config_Spells, true)
+            end
         else
             HealBot_Timers_Set("PLAYER","LoadProfile")
             HealBot_Timers_Set("OOC","SaveSpellsProfile",true)
@@ -24392,7 +24480,7 @@ function HealBot_Options_DoSpellsOnTextChanged(self, cType, bNo, key, spellText)
         end
     end
     local cSpell=HealBot_Action_GetSpell(cType, HealBot_Action_GetCombo(key, mButton)) or ""
-    if cSpell ~= spellText then
+    if cSpell ~= spellText and not hb_lVars["RefreshingForeverSpellLoadout"] then
         HealBot_Action_SetSpell(cType, HealBot_Action_GetCombo(key, mButton), spellText)
         HealBot_Timers_Set("OOC","SaveSpellsProfile",true)
     end

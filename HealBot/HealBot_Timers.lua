@@ -283,6 +283,7 @@ end
 
 function HealBot_Timers_CheckTalentInfo()
       --HealBot_setCall("HealBot_Timers_CheckTalentInfo")
+    if HEALBOT_FOREVER then HealBot_Action_UpdateForeverSpellLoadout() end
     xButton, pButton=HealBot_Panel_RaidUnitButton("player")
     if xButton then HealBot_GetTalentInfo(xButton) end
     if pButton then HealBot_GetTalentInfo(pButton) end

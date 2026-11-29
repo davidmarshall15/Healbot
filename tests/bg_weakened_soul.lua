@@ -25,9 +25,8 @@ assert(slot,'native Weakened Soul slot was not prepared')
 local slotIcon=slot.groups.hbcaweakenedSoul.icon
 assert(slotIcon.point[1]==slot.point[1] and slotIcon.point[3]==slot.point[1],
     'slot-only native container can collapse and shift a centered icon')
-assert(slot.point[1]==button.gref.icon[51].point[1]
-    and slot.point[4]==button.gref.icon[51].point[4]
-    and slot.point[5]==button.gref.icon[51].point[5], 'empty native row left a phantom gap before configured debuff anchor')
+assert(slot.point[1]=='BOTTOM' and slot.point[2]==button.gref.Bar and slot.point[3]=='TOP'
+    and slot.point[4]==0 and slot.point[5]==1, 'native slot did not fall back to the health bar')
 assert(not slot.shown,'world outside-combat ownership changed')
 zone='pvp'; d.fire('PLAYER_ENTERING_WORLD')
 assert(slot.shown,'BG outside combat still hides Weakened Soul')
