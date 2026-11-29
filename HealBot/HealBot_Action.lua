@@ -5223,8 +5223,29 @@ function HealBot_Action_GetSpecID_OLD()
     end
 end
 
+local foreverSpellGroup
+
+function HealBot_Action_UpdateForeverSpellLoadout()
+    local getGroup=C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
+    local group=getGroup and getGroup()
+    if (group==1 or group==2) and group~=foreverSpellGroup then
+        foreverSpellGroup=group
+        if HealBot_Config.Profile==1 then
+            HealBot_Timers_Set("PLAYER","LoadProfile")
+            HealBot_Timers_Set("PLAYER","CheckSpellsValid",true)
+        end
+    end
+end
+
+function HealBot_Action_GetSpellLoadoutID()
+    if HEALBOT_FOREVER and HealBot_Config.Profile==1 and foreverSpellGroup then
+        return "Forever:"..foreverSpellGroup
+    end
+    return HealBot_Action_GetSpecID()
+end
+
 function HealBot_Action_GetSpecProf()
-    sConcat[3]=HealBot_Action_GetSpecID()
+    sConcat[3]=HealBot_Action_GetSpellLoadoutID()
     sConcat[1]=HealBot_Config.Profile
     sConcat[2]=":"
     return HealBot_Action_Concat(3)
