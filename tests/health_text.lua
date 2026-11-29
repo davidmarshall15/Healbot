@@ -23,7 +23,7 @@ local nativeFormatter=assert(source:match("(local hbNativeHealthFormats={}.-)\nf
 local function run(health,percent,include,places,healthType,missing,options)
     options=options or {}
     local updates=0
-    local button={unit="party1",frame=1,framecol=2,health={current=health,cpct=percent},text={}}
+    local button={unit="party1",frame=1,framecol=2,health={current=health,max=options.max,cpct=percent},text={}}
     local env=setmetatable({
         HealBot_Util_isMidnight=function() return true end,
         HealBot_Globals={UseLowerNumSuffix=options.lower},
@@ -55,7 +55,9 @@ local function run(health,percent,include,places,healthType,missing,options)
             return healthType
         end,
         hbv_Skins_GetFrameBoolean=function(section,key,frame)
-            assert(section=="BarText" and key=="HLTHINCPTC" and frame==2)
+            assert(section=="BarText" and frame==2)
+            if key=="HLTHINCMAX" then return options.max~=nil end
+            assert(key=="HLTHINCPTC")
             return include
         end,
         format=function(fmt,value)
@@ -86,6 +88,15 @@ for _,values in ipairs({{secret(500),50},{500,secret(50)},{secret(500),secret(50
     eq(hidden[text]~=nil,true,"combined text remains protected")
 end
 eq(run(secret(500),secret(50),false,0,1),"(500)","protected HP-only output retained")
+-- Include max health: current/max, alone or with the percentage.
+eq(run(500,50,false,-1,1,nil,{max=1000}),"(500/1000)","current/max health")
+eq(run(500,50,true,-1,1,nil,{max=1000}),"(500/1000)  (50%)","current/max with percentage")
+eq(run(1234,50,false,1,1,nil,{max=2400}),"(1.2K/2.4K)","both numbers use the selected format")
+eq(run(500,50,false,-1,3,nil,{max=1000}),"(50%)","percentage mode ignores include max")
+eq(run(500,50,false,-1,2,secret(500),{max=1000}),"(-500)","deficit mode ignores include max")
+local protectedMax=run(secret(500),secret(50),true,-1,1,nil,{max=secret(1000)})
+eq(protectedMax,"(500/1000)  (50%)","protected current/max survives")
+eq(hidden[protectedMax]~=nil,true,"protected current/max text stays protected")
 eq(run(secret(500),secret(50.25),false,2,3),"(50.25%)","protected percentage precision retained")
 for _,protect in ipairs({function(v) return v end,secret}) do
     for _,case in ipairs({{-1,"1234"},{0,"1K"},{1,"1.2K"},{2,"1.23K"},{3,"1.234K"},{9,"1.23K"}}) do
