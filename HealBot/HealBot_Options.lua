@@ -29642,6 +29642,7 @@ local debuffIconOptions=debuffIconOptionsGerman and {
     help="Standard verwendet die bestehende Einstellung. Die Auswahl gilt nur für das kleine Symbol.",
     combatHelp="Bei geschützten Debuffs bestimmt WoW, welche Symbole im Kampf einzeln gefiltert werden können.",
     native="Geschwächte Seele im Kampf (nativ)",
+    position={name="Über dem Namen",debuff="Bei den Debuffs"},
     nativeHelp="Zeigt im Kampf und auf Schlachtfeldern ein Symbol für Geschwächte Seele an. Wenn WoW die Zauber-ID verbirgt, können auch ähnliche Debuffs erscheinen. Für die Balkenfarbe kann HealBot in diesem Fall das Ziel und die Sperrzeit deines eigenen erfolgreichen Schildzaubers verwenden.",
 } or {
     combat="Icon in combat",
@@ -29653,6 +29654,7 @@ local debuffIconOptions=debuffIconOptionsGerman and {
     help="Default follows the existing settings. This choice affects only the small icon.",
     combatHelp="WoW determines which protected debuff icons can be filtered individually in combat.",
     native="Native Weakened Soul indicator",
+    position={name="Above name",debuff="With debuff icons"},
     nativeHelp="Shows a Weakened Soul icon in combat and battlegrounds. When WoW hides the spell ID, similar debuffs can also show an icon. HealBot can still use the target and lockout time of your own successful shield cast for the bar color.",
 }
 local debuffIconChoices={
@@ -29731,6 +29733,31 @@ function HealBot_Options_DebuffIconPreferenceTooltip(menu, show)
     GameTooltip:Show()
 end
 
+function HealBot_Options_WeakenedSoulPosition_Refresh()
+    local menu=HealBot_Options_WeakenedSoulPosition
+    if not HEALBOT_FOREVER or not menu or not HealBot_Forever_SetWeakenedSoulPosition then return end
+    local labels=debuffIconOptions.position
+    UIDropDownMenu_SetText(menu,labels[HealBot_Globals.CombatAurasWeakenedSoulPosition] or labels.name)
+    local enabled=HealBot_Globals.CombatAurasNativeWeakenedSoul
+    HealBot_Options_WeakenedSoulNative:SetChecked(enabled)
+    if enabled then
+        UIDropDownMenu_EnableDropDown(menu)
+    else
+        UIDropDownMenu_DisableDropDown(menu)
+    end
+end
+
+function HealBot_Options_WeakenedSoulPosition_DropDown(_, level)
+    local current=HealBot_Globals.CombatAurasWeakenedSoulPosition=="debuff" and "debuff" or "name"
+    for _, position in ipairs({"name","debuff"}) do
+        local info=UIDropDownMenu_CreateInfo()
+        info.text=debuffIconOptions.position[position]
+        info.checked=position==current
+        info.func=function() HealBot_Forever_SetWeakenedSoulPosition(position) end
+        UIDropDownMenu_AddButton(info,level)
+    end
+end
+
 function HealBot_Options_WeakenedSoulNative_OnClick(self)
     if HealBot_Forever_SetWeakenedSoulNativeEnabled then
         HealBot_Forever_SetWeakenedSoulNativeEnabled(not not self:GetChecked())
@@ -29770,6 +29797,7 @@ function HealBot_Options_DebuffsCustomTab(tab)
         HealBot_Options_SetLabel("HealBot_Options_DebuffIconInCombatLabel",debuffIconOptions.combat)
         HealBot_Options_SetLabel("HealBot_Options_DebuffIconOutOfCombatLabel",debuffIconOptions.outOfCombat)
         HealBot_Options_SetText(HealBot_Options_WeakenedSoulNative,debuffIconOptions.native)
+        HealBot_Options_WeakenedSoulPosition.initialize=HealBot_Options_WeakenedSoulPosition_DropDown
         HealBot_Options_CDCAllDisease:SetChecked(HealBot_Config_Cures.HealBot_Custom_Debuffs_All[HEALBOT_DISEASE_en])
         HealBot_Options_SetText(HealBot_Options_CDCAllDisease,HEALBOT_OPTIONS_CUSTOM_ALLDISEASE)
         HealBot_Options_CDCAllMagic:SetChecked(HealBot_Config_Cures.HealBot_Custom_Debuffs_All[HEALBOT_MAGIC_en])
@@ -29851,10 +29879,12 @@ function HealBot_Options_DebuffsCustomTab(tab)
     HealBot_Options_UpdateDebuffIconPreference(HealBot_Options_DebuffIconInCombat)
     HealBot_Options_UpdateDebuffIconPreference(HealBot_Options_DebuffIconOutOfCombat)
     if HEALBOT_FOREVER and HealBot_Forever_SetWeakenedSoulNativeEnabled then
-        HealBot_Options_WeakenedSoulNative:SetChecked(HealBot_Globals.CombatAurasNativeWeakenedSoul)
         HealBot_Options_WeakenedSoulNative:Show()
+        HealBot_Options_WeakenedSoulPosition:Show()
+        HealBot_Options_WeakenedSoulPosition_Refresh()
     else
         HealBot_Options_WeakenedSoulNative:Hide()
+        HealBot_Options_WeakenedSoulPosition:Hide()
     end
     HealBot_SetCDCBarColours()
 end

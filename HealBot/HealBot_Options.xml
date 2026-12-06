@@ -34512,7 +34512,7 @@
                   </Frame>
                   <CheckButton name="HealBot_Options_WeakenedSoulNative" inherits="HealBotUIPanelCheckButton" hidden="true">
                     <Anchors>
-                      <Anchor point="TOPRIGHT" x="-262" y="-59"/>
+                      <Anchor point="TOPLEFT" x="125" y="-62"/>
                     </Anchors>
                     <Scripts>
                       <OnClick>HealBot_Options_WeakenedSoulNative_OnClick(self)</OnClick>
@@ -34520,6 +34520,14 @@
                       <OnLeave>HealBot_Options_WeakenedSoulNativeTooltip(self, false)</OnLeave>
                     </Scripts>
                   </CheckButton>
+                  <Frame name="HealBot_Options_WeakenedSoulPosition" inherits="UIDropDownMenuTemplate" hidden="true">
+                    <Anchors>
+                      <Anchor point="LEFT" relativeTo="HealBot_Options_WeakenedSoulNativeText" relativePoint="RIGHT" x="10" y="0"/>
+                    </Anchors>
+                    <Scripts>
+                      <OnLoad>HealBot_Options_UIDropDownMenu_OnLoad(self, 135)</OnLoad>
+                    </Scripts>
+                  </Frame>
                   <Frame name="HealBot_Options_DebuffSort" inherits="UIDropDownMenuTemplate">
                     <Layers>
                       <Layer level="BACKGROUND">

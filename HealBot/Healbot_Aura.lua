@@ -13,7 +13,7 @@ local HealBot_AuraDebuffCache={}
 local HealBot_ExcludeBuffInCache={}
 local HealBot_Aura_WarningFilter={}
 local HealBot_Aura_CanDispel={}
-local HealBot_Aura_prevIconCount={["DEBUFF"]={[1]=0,[2]=0,[3]=0,},["BUFF"]={[1]=0,[2]=0,[3]=0,} }
+local HealBot_Aura_prevIconCount={["BUFF"]={[1]=0,[2]=0,[3]=0,} }
 local HealBot_Watch_HoT={};
 local HealBot_CheckBuffs={}
 local HealBot_ShortBuffs={}
@@ -264,18 +264,18 @@ function HealBot_Aura_RemoveUnusedBuffIconsButton(button)
     end
 end
 
+local debuffSetStarts={51,57,59}
+
 function HealBot_Aura_RemoveDebuffIcons(button)
         --HealBot_setCall("HealBot_Aura_RemoveDebuffIcons", button)
     if button.frame>0 then
-        local offset=button.icon.debuff.offset or 0
-        for i=51+offset,50+offset+button.icon.debuff.count[1] do
-            HealBot_Aura_RemoveIcon(button, i)
-        end
-        for i=57,56+button.icon.debuff.count[2] do
-            HealBot_Aura_RemoveIcon(button, i)
-        end
-        for i=59,58+button.icon.debuff.count[3] do
-            HealBot_Aura_RemoveIcon(button, i)
+        local debuffs=button.icon.debuff
+        for set,first in ipairs(debuffSetStarts) do
+            if debuffs.weakenedSoulSet==set then HealBot_Aura_RemoveIcon(button,first) end
+            local offset=(set==1 and debuffs.offset) or (debuffs.offsets and debuffs.offsets[set]) or 0
+            for i=first+offset,first+offset+debuffs.count[set]-1 do
+                HealBot_Aura_RemoveIcon(button,i)
+            end
         end
         HealBot_Aura_ClearDebuff(button)
     end
@@ -1063,28 +1063,37 @@ function HealBot_Aura_SetDebuffIconPreference(spellID, inCombat, value)
 end
 
 local debuffWarningSlot,debuffIconPrio=0,0
-local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex)
+local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex, pinned)
       --HealBot_setCall("HealBot_Aura_SortDebuffIconSet", button)
     local ordered=debuffSort[iconSet]
     local limit=hbv_Skins_GetIconVar("MAXDICONS",button.frame,iconSet)
     local inCombat=InCombatLockdown()
-    local offset=0
+    local debuffs=button.icon.debuff
+    local state=button.aura and button.aura.debuff
+    local ownsPinnedSlot=pinned and debuffs.weakenedSoulSet==iconSet
+    local reserved=HealBot_Forever_GetWeakenedSoulDebuffSlots
+        and HealBot_Forever_GetWeakenedSoulDebuffSlots(button,iconSet,ownsPinnedSlot) or 0
+    reserved=math.min(limit,reserved)
+    if ownsPinnedSlot then reserved=math.max(reserved,1) end
+    local offset,available=reserved,limit-reserved
     if iconSet==1 then
-        if HealBot_CombatAuras_GetMixedDebuffSlots and button.aura and button.aura.debuff
-            and not button.aura.debuff.publicUnit then
+        if HealBot_CombatAuras_GetMixedDebuffSlots and state and not state.publicUnit then
             local wanted=0
             for _,uid in ipairs(ordered) do
                 local id=HealBot_AuraDebuffXRef[uid].spellID
-                if (id~=6788 or not button.hbcaNativeDebuffs) and HealBot_Aura_GetDebuffIconPreference(id,inCombat)~=false then
+                if (id~=6788 or (not ownsPinnedSlot and not button.hbcaNativeDebuffs))
+                    and HealBot_Aura_GetDebuffIconPreference(id,inCombat)~=false then
                     wanted=wanted+1
-                    if wanted>=limit then break end
+                    if wanted>=available then break end
                 end
             end
-            offset,limit=HealBot_CombatAuras_GetMixedDebuffSlots(button,limit,wanted)
+            offset,available=HealBot_CombatAuras_GetMixedDebuffSlots(button,limit,wanted,reserved)
         end
-        button.icon.debuff.offset=offset
+        debuffs.offset=offset
+    elseif offset>0 or debuffs.offsets then
+        debuffs.offsets=debuffs.offsets or {}
+        debuffs.offsets[iconSet]=offset
     end
-    local state=button.aura and button.aura.debuff
     local count=0
     table.sort(ordered)
     for _,uid in ipairs(ordered) do
@@ -1097,7 +1106,9 @@ local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex)
             debuffWarningSlot=aura.slot
             debuffIconPrio=priority
         end
-        if count<limit and (spellID~=6788 or not button.hbcaNativeDebuffs)
+        if ownsPinnedSlot and uid==pinned then
+            HealBot_Aura_CacheDebuffIcon(button,sIndex+1,spellID,aura.slot)
+        elseif count<available and (spellID~=6788 or (not ownsPinnedSlot and not button.hbcaNativeDebuffs))
             and HealBot_Aura_GetDebuffIconPreference(spellID,inCombat)~=false then
             count=count+1
             if not button.reserveWarnings then HealBot_Aura_CacheDebuffIcon(button,sIndex+offset+count,spellID,aura.slot) end
@@ -1107,7 +1118,7 @@ local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex)
             end
         end
     end
-    button.icon.debuff.count[iconSet]=count
+    debuffs.count[iconSet]=count
 end
 
 function HealBot_Aura_SortDebuffIcons(button)
@@ -1119,11 +1130,30 @@ function HealBot_Aura_SortDebuffIcons(button)
         state.visibleDispels=nil
         state.sortedPublicIcons=true
     end
+    local debuffs=button.icon.debuff
+    local pinned
+    debuffs.weakenedSoulSet=nil
+    if HealBot_Forever_GetWeakenedSoulDebuffSlots and not button.reserveWarnings
+        and (not button.hbcaNativeDebuffs or (state and state.publicShield))
+        and HealBot_Aura_GetDebuffIconPreference(6788,InCombatLockdown())~=false then
+        for set=1,3 do
+            local _,assigned=HealBot_Forever_GetWeakenedSoulDebuffSlots(button,set)
+            if assigned and hbv_Skins_GetIconVar("MAXDICONS",button.frame,set)>0 then
+                for _,uid in ipairs(debuffSort[set]) do
+                    if HealBot_AuraDebuffXRef[uid].spellID==6788 and (not pinned or uid<pinned) then
+                        pinned=uid
+                    end
+                end
+                if pinned then debuffs.weakenedSoulSet=set end
+                break
+            end
+        end
+    end
     -- An icon cap controls artwork. A tracked debuff in that set still
     -- competes for the bar warning, including when its icon cap is zero.
-    HealBot_Aura_SortDebuffIconSet(button, 1, 50)
-    HealBot_Aura_SortDebuffIconSet(button, 2, 56)
-    HealBot_Aura_SortDebuffIconSet(button, 3, 58)
+    HealBot_Aura_SortDebuffIconSet(button, 1, 50, pinned)
+    HealBot_Aura_SortDebuffIconSet(button, 2, 56, pinned)
+    HealBot_Aura_SortDebuffIconSet(button, 3, 58, pinned)
     if previous and state.visibleDispels then
         local same=true
         for id in pairs(previous) do if not state.visibleDispels[id] then same=false; break end end
@@ -1170,39 +1200,23 @@ end
 
 function HealBot_Aura_CheckUnitDebuffIcons(button)
       --HealBot_setCall("HealBot_Aura_CheckUnitDebuffIcons", button)
-    local offset=button.icon.debuff.offset or 0
-    for i=51,56 do
-        if i>50+offset and i<=50+offset+button.icon.debuff.count[1] then
-            if not HealBot_UnitDebuffIcons[button.id][i].current then
-                HealBot_UnitDebuffIcons[button.id][i].current=true
-                HealBot_Aura_DebuffAddIcon(button,i)
+    local debuffs=button.icon.debuff
+    local icons=HealBot_UnitDebuffIcons[button.id]
+    for set=1,3 do
+        local first=set==1 and 51 or (set==2 and 57 or 59)
+        local last=set==1 and 56 or first+1
+        local offset=(set==1 and debuffs.offset) or (debuffs.offsets and debuffs.offsets[set]) or 0
+        local start=first+offset
+        local finish=start+debuffs.count[set]-1
+        for i=first,last do
+            if (i>=start and i<=finish) or (i==first and debuffs.weakenedSoulSet==set) then
+                if not icons[i].current or set==2 then
+                    icons[i].current=true
+                    HealBot_Aura_DebuffAddIcon(button,i)
+                end
+            elseif icons[i].current then
+                HealBot_Aura_RemoveIcon(button,i)
             end
-        elseif HealBot_UnitDebuffIcons[button.id][i].current then
-            HealBot_Aura_RemoveIcon(button,i)
-        end
-    end
-    for i=57,58 do
-        if i<=(56+button.icon.debuff.count[2]) then
-            --if not HealBot_UnitDebuffIcons[button.id][i].current then
-                HealBot_UnitDebuffIcons[button.id][i].current=true
-                HealBot_Aura_DebuffAddIcon(button, i)
-            --end
-        elseif i<=(56+HealBot_Aura_prevIconCount["DEBUFF"][2]) then
-            HealBot_Aura_RemoveIcon(button, i)
-        else
-            break
-        end
-    end
-    for i=59,60 do
-        if i<=(58+button.icon.debuff.count[3]) then
-            if not HealBot_UnitDebuffIcons[button.id][i].current then
-                HealBot_UnitDebuffIcons[button.id][i].current=true
-                HealBot_Aura_DebuffAddIcon(button, i)
-            end
-        elseif i<=(58+HealBot_Aura_prevIconCount["DEBUFF"][3]) then
-            HealBot_Aura_RemoveIcon(button, i)
-        else
-            break
         end
     end
 end
@@ -3855,9 +3869,6 @@ end
 function HealBot_Aura_CheckUnitDebuffs(button, selfOnly)
       --HealBot_setCall("HealBot_Aura_CheckUnitDebuffs", button)
     if debuffCheck and not button.special.unit and button.status.current<HealBot_Unit_Status["DEAD"] then
-        for z=1,3 do
-            HealBot_Aura_prevIconCount["DEBUFF"][z]=button.icon.debuff.count[z]
-        end
         --button.aura.debuff.type=false
         if button.aura.debuff.update then
             if button.reserveWarnings then
@@ -4473,70 +4484,32 @@ end
 function HealBot_Aura_UpdateAllDebuffIcons(button)
       --HealBot_setCall("HealBot_Aura_UpdateAllDebuffIcons", button)
     if button then
-        for i=51+(button.icon.debuff.offset or 0),button.icon.debuff.count[1]+50+(button.icon.debuff.offset or 0) do
-            HealBot_Aura_UpdateDebuffIcon(button, HealBot_UnitDebuffIcons[button.id][i], i, false, HealBot_UnitDebuffIcons[button.id][i]["spellId"])
-        end
-        for i=57,button.icon.debuff.count[2]+56 do
-            HealBot_Aura_UpdateDebuffIcon(button, HealBot_UnitDebuffIcons[button.id][i], i, false, HealBot_UnitDebuffIcons[button.id][i]["spellId"])
-        end
-        for i=59,button.icon.debuff.count[3]+58 do
-            HealBot_Aura_UpdateDebuffIcon(button, HealBot_UnitDebuffIcons[button.id][i], i, false, HealBot_UnitDebuffIcons[button.id][i]["spellId"])
+        local debuffs=button.icon.debuff
+        local icons=HealBot_UnitDebuffIcons[button.id]
+        for set,first in ipairs(debuffSetStarts) do
+            if debuffs.weakenedSoulSet==set then
+                HealBot_Aura_UpdateDebuffIcon(button,icons[first],first,false,icons[first].spellId)
+            end
+            local offset=(set==1 and debuffs.offset) or (debuffs.offsets and debuffs.offsets[set]) or 0
+            for i=first+offset,first+offset+debuffs.count[set]-1 do
+                HealBot_Aura_UpdateDebuffIcon(button,icons[i],i,false,icons[i].spellId)
+            end
         end
     else
         for _,xButton in pairs(HealBot_Unit_Button) do
-            for i=51+(xButton.icon.debuff.offset or 0),xButton.icon.debuff.count[1]+50+(xButton.icon.debuff.offset or 0) do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=57,xButton.icon.debuff.count[2]+56 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=59,xButton.icon.debuff.count[3]+58 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
+            HealBot_Aura_UpdateAllDebuffIcons(xButton)
         end
         for _,xButton in pairs(HealBot_Private_Button) do
-            for i=51+(xButton.icon.debuff.offset or 0),xButton.icon.debuff.count[1]+50+(xButton.icon.debuff.offset or 0) do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=57,xButton.icon.debuff.count[2]+56 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=59,xButton.icon.debuff.count[3]+58 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
+            HealBot_Aura_UpdateAllDebuffIcons(xButton)
         end
         for _,xButton in pairs(HealBot_Pet_Button) do
-            for i=51+(xButton.icon.debuff.offset or 0),xButton.icon.debuff.count[1]+50+(xButton.icon.debuff.offset or 0) do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=57,xButton.icon.debuff.count[2]+56 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=59,xButton.icon.debuff.count[3]+58 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
+            HealBot_Aura_UpdateAllDebuffIcons(xButton)
         end
         for _,xButton in pairs(HealBot_Vehicle_Button) do
-            for i=51+(xButton.icon.debuff.offset or 0),xButton.icon.debuff.count[1]+50+(xButton.icon.debuff.offset or 0) do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=57,xButton.icon.debuff.count[2]+56 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=59,xButton.icon.debuff.count[3]+58 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
+            HealBot_Aura_UpdateAllDebuffIcons(xButton)
         end
         for _,xButton in pairs(HealBot_Extra_Button) do
-            for i=51+(xButton.icon.debuff.offset or 0),xButton.icon.debuff.count[1]+50+(xButton.icon.debuff.offset or 0) do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=57,xButton.icon.debuff.count[2]+56 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
-            for i=59,xButton.icon.debuff.count[3]+58 do
-                HealBot_Aura_UpdateDebuffIcon(xButton, HealBot_UnitDebuffIcons[xButton.id][i], i, false, HealBot_UnitDebuffIcons[xButton.id][i]["spellId"])
-            end
+            HealBot_Aura_UpdateAllDebuffIcons(xButton)
         end
     end
 end

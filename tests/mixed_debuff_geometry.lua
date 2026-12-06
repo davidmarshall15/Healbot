@@ -97,4 +97,51 @@ for _,double in ipairs({false,true}) do
     assert(row.shown and layout.maxFrameCount==4 and #d.frames==count)
 
 end
-print("PASS: mixed public/protected debuff geometry, per-effect exclusions, shared cap, retry and no extra frames")
+
+do
+    local source=read("HealBot/Healbot_Aura.lua")
+    local function fn(name) return assert(source:match("(function "..name.."%b().-\nend)")) end
+    local icons,rendered,visible={},{},{}
+    for i=51,60 do icons[i]={current=false} end
+    local env=setmetatable({
+        debuffSetStarts={51,57,59}, HealBot_UnitDebuffIcons={icons},
+        debuffSort={{"a","b","shield"},{},{}},
+        HealBot_AuraDebuffXRef={a={spellID=201,slot=1},b={spellID=202,slot=2},shield={spellID=6788,slot=3}},
+        uaDebuffData={{{priority=5},{priority=1},{priority=10}}},
+        hbv_Skins_GetIconVar=function(_,_,set) return set==1 and 2 or 0 end,
+        InCombatLockdown=function() return false end,
+        HealBot_Aura_GetDebuffIconPreference=function() return true end,
+        HealBot_Forever_GetWeakenedSoulDebuffSlots=function(button,set)
+            if set~=1 then return 0 end
+            return (button.hbcaNativeDebuffs or button.icon.debuff.weakenedSoulSet==1) and 1 or 0,true
+        end,
+        HealBot_Aura_CacheDebuffIcon=function(_,i,id)
+            rendered[i]=id
+            if icons[i].current then visible[i]=id end
+        end,
+        HealBot_Aura_DebuffAddIcon=function(_,i) visible[i]=rendered[i] end,
+        HealBot_Aura_RemoveIcon=function(_,i) icons[i].current=false; visible[i]=nil end,
+        HealBot_Aura_ClearDebuff=function() end,
+    },{__index=_G})
+    setfenv(assert(loadstring(table.concat({
+        fn("HealBot_Aura_SortDebuffIconSet"), fn("HealBot_Aura_SortDebuffIcons"),
+        fn("HealBot_Aura_CheckUnitDebuffIcons"), fn("HealBot_Aura_RemoveDebuffIcons"),
+    },"\n"))),env)()
+    local b={id=1,frame=1,icon={debuff={count={0,0,0}}}}
+    local function refresh()
+        assert(env.HealBot_Aura_SortDebuffIcons(b)==2,"pinning artwork changed warning precedence")
+        env.HealBot_Aura_CheckUnitDebuffIcons(b)
+    end
+    refresh()
+    assert(visible[51]==6788 and visible[52]==201 and not visible[53],
+        "readable Weakened Soul must claim the first slot even when the row is full")
+    b.hbcaNativeDebuffs=true
+    refresh()
+    assert(not visible[51] and visible[52]==201,"native takeover must release the pinned legacy slot")
+    b.hbcaNativeDebuffs=false
+    refresh()
+    assert(visible[51]==6788,"restoring readable artwork did not reclaim the first slot")
+    env.HealBot_Aura_RemoveDebuffIcons(b)
+    assert(next(visible)==nil,"cleanup left the pinned or shifted icon visible")
+end
+print("PASS: mixed public/protected debuff geometry, shared cap, retry and Weakened Soul slot handoff")
