@@ -828,6 +828,20 @@ local function HBCA_DebuffRowWidth(button,g,layout,set,slots)
     return columns*(width+layout.spacing)
 end
 
+local function HBCA_ReserveDebuffSlots(button,g,slot,row,set)
+    if not HBCA_SameAnchor(slot,row) then return 0 end
+    local width=HBCA_DebuffRowWidth(button,g,slot,slot.iconSet,1)
+    local stride=HBCA_DebuffRowWidth(button,g,row,set,1)
+    local columns=math.max(1,math.ceil(width/math.max(1,stride)))
+    return columns*(row.double and 2 or 1)
+end
+
+local function HBCA_ShiftDebuffRow(button,g,row,slots)
+    local direction=row.point:find("RIGHT",1,true) and -1 or 1
+    row.x=row.x+direction*HBCA_DebuffRowWidth(button,g,row,1,slots)
+    row.limit=math.max(0,math.min(row.limit or 0,g.CombatAurasDebuffs)-slots)
+end
+
 local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve, buffSize)
     local mode=HBCA_WeakenedSoulMode(g)
     if not mode or g.CombatAurasDebuffs<1 then return end
@@ -843,7 +857,18 @@ local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve, buffSi
     local layout=HBCA_SkinLayout(button,"db",set,groupReserve)
     layout.weakenedSoulMode=mode
     layout.iconSet=set
-    if not groupReserve and g.CombatAurasWeakenedSoulPosition~="debuff" then
+    layout.debuffPosition=g.CombatAurasWeakenedSoulPosition=="debuff"
+    if layout.debuffPosition then
+        layout[1]=HBCA_ReserveDebuffSlots(button,g,layout,dbLayout,1)
+        if not groupReserve then
+            for other=2,3 do
+                local row=other==set and layout or HBCA_SkinLayout(button,"db",other)
+                layout[other]=HBCA_ReserveDebuffSlots(button,g,layout,row,other)
+            end
+        end
+        return layout
+    end
+    if not groupReserve then
         -- Follow the skin's name-line anchor and Buff Icon Set 1 size.
         local refs=button.gref
         local nameText=refs and refs.txt and refs.txt.text
@@ -855,29 +880,16 @@ local function HBCA_WeakenedSoulLayout(button, g, dbLayout, groupReserve, buffSi
         return layout
     end
     local width=0
-    if groupReserve and (set==1 or HBCA_SameAnchor(layout,dbLayout)) then
+    if set==1 or HBCA_SameAnchor(layout,dbLayout) then
         if dbLayout.dispelSignature~="" then
             local occupied=math.min(dbLayout.limit or 0,g.CombatAurasDebuffs)
             width=HBCA_DebuffRowWidth(button,g,dbLayout,1,occupied)
         end
     else
-        -- Regular bars can show readable debuffs even without a native dispel
-        -- group. Reserve space for any configured rows that share this anchor.
-        local occupiedSets={}
-        if not groupReserve then occupiedSets[1]=true end
         for spellID, assigned in pairs(sets) do
-            if spellID~=weakenedSoulSpellID and spellID~=name and (assigned==2 or assigned==3)
-                and (not groupReserve or assigned==set) then
-                occupiedSets[assigned]=true
-                if groupReserve then break end
-            end
-        end
-        for rowSet in pairs(occupiedSets) do
-            local rowLayout=rowSet==set and layout or (rowSet==1 and dbLayout)
-                or HBCA_SkinLayout(button,"db",rowSet)
-            if HBCA_SameAnchor(layout,rowLayout) then
-                local span=HBCA_DebuffRowWidth(button,g,rowLayout,rowSet,rowLayout.limit or 0)
-                width=math.max(width,span)
+            if assigned==set and spellID~=weakenedSoulSpellID and spellID~=name then
+                width=HBCA_DebuffRowWidth(button,g,layout,set,limit)
+                break
             end
         end
     end
@@ -1107,6 +1119,7 @@ local function HBCA_BuildOne(button, side, placement, set, spellFilter)
             c:AddAuraGroup("hbca"..side, filter,
                 { maxFrameCount=maxN, initializeFrame=initializeFrame,
                   layout=HBCA_Layout(size,placement), candidateFilters=cf })
+            if side=="db" then c.hbcaMaxDebuffs=maxN end
         end
         c:SetEnabled(true)
     end)
@@ -1221,7 +1234,12 @@ local function HBCA_ArrivalDebuffPlans(donor,cx,cy)
         db.exclusionSignature=exclusionSignature
         db.limit=math.min(g.CombatAurasDebuffs,db.limit)
         db.scoped=not not scoped
-        Add("db",db,1,{includeDispelTypes=scoped and {} or types,excludeSpellIDs=exclusions})
+        if slot and slot.debuffPosition and slot[1]>0 then
+            HBCA_ShiftDebuffRow(donor,g,db,slot[1])
+        end
+        if db.limit>0 then
+            Add("db",db,1,{includeDispelTypes=scoped and {} or types,excludeSpellIDs=exclusions})
+        end
     end
     if slot then Add("slot",slot,slot.iconSet) end
     return plans
@@ -1534,25 +1552,48 @@ local function HBCA_SetDebuffBudget(row,maximum,wanted)
     return current
 end
 
-function HealBot_CombatAuras_GetMixedDebuffSlots(button,limit,wanted)
+function HealBot_Forever_GetWeakenedSoulDebuffSlots(button,set,pinned)
+    local a=attached[button]
+    local layout=a and a.unit==button.unit and a.weakenedSoulLayout
+    if not layout or not layout.debuffPosition then return 0 end
+    local icons=button.icon and button.icon.debuff
+    local reserve=pinned or button.hbcaNativeDebuffs or a.shieldLockoutReserved or (icons and icons.weakenedSoulSet)
+    return reserve and layout[set] or 0,layout.iconSet==set
+end
+
+local function HBCA_ReserveFirstDebuffColumn(a)
+    local layout=a.weakenedSoulLayout
+    return layout and layout.debuffPosition and layout[1]>0
+end
+
+local function HBCA_DebuffRow(a,reserve)
+    if reserve and HBCA_ReserveFirstDebuffColumn(a) then return a.dbAfterShield end
+    return (reserve and a.dbAfterShield) or a.db
+end
+
+function HealBot_CombatAuras_GetMixedDebuffSlots(button,limit,wanted,reserved)
     local a=attached[button]
     local state=button.aura and button.aura.debuff
+    reserved=reserved or 0
+    local available=math.max(0,limit-reserved)
     if not HEALBOT_FOREVER or not a or not a.db or not a.dbShown or a.dbDirty
         or a.unit~=button.unit or not state or state.scanUnit~=button.unit
-        or state.scanCombat~=(not not InCombatLockdown()) or state.publicUnit==button.unit then return 0,limit end
-    if a.dbLayout.scoped and select(2,HealBot_Forever_GetDebuffTypes(button))=="" then return 0,limit end
-    local maximum=math.min(a.dbLayout.limit or 6,HBCA_Defaults().CombatAurasDebuffs or 3)
-    local budget=HBCA_SetDebuffBudget(a.db,maximum,math.max(1,maximum-wanted))
-    return budget,math.max(0,math.min(limit,maximum)-budget)
+        or state.scanCombat~=(not not InCombatLockdown()) or state.publicUnit==button.unit then return reserved,available end
+    if a.dbLayout.scoped and select(2,HealBot_Forever_GetDebuffTypes(button))=="" then return reserved,available end
+    local row=HBCA_DebuffRow(a,reserved>0)
+    if not row then return reserved,available end
+    local maximum=row.hbcaMaxDebuffs
+    local budget=HBCA_SetDebuffBudget(row,maximum,math.max(1,maximum-wanted))
+    return reserved+budget,math.max(0,math.min(available,maximum)-budget)
 end
 
 local function HBCA_ShowDebuffRow(a, reserve)
     local row
     if a.dbShown and not a.publicDebuffs and not a.dbPolicyDirty and not a.dbScopeEmpty then
-        row=(reserve and a.dbAfterShield) or a.db
+        row=HBCA_DebuffRow(a,reserve)
     end
     if row and HEALBOT_FOREVER and (not a.mixedPublicCount or a.mixedPublicCount==0) and row.hbcaDebuffBudget then
-        local maximum=math.min(a.dbLayout.limit or 6,HBCA_Defaults().CombatAurasDebuffs or 3)
+        local maximum=row.hbcaMaxDebuffs
         HBCA_SetDebuffBudget(row,maximum,maximum)
     end
     if row==a.visibleDebuffRow then return end
@@ -1642,6 +1683,14 @@ local function HBCA_InvalidateUnitScans(button)
     if button.status.events and HealBot_Events_UnitDebuff then HealBot_Events_UnitDebuff(button) end
 end
 
+local function HBCA_SetShieldLockoutReserved(button,a,reserved)
+    if (a.shieldLockoutReserved or false)==reserved then return end
+    a.shieldLockoutReserved=reserved
+    if button.aura and button.aura.debuff then
+        HealBot_DebuffSlowUpdate(button)
+    end
+end
+
 local function HBCA_RefreshShieldLockout(button)
     local a=attached[button]
     local icon=a and a.shieldLockout
@@ -1652,17 +1701,21 @@ local function HBCA_RefreshShieldLockout(button)
     local publicDispels=current and state.publicDispels
     if current and state.sortedPublicIcons then publicDispels=state.visibleDispels end
     local icons=button.icon and button.icon.debuff
+    local mainReserved=HBCA_ReserveFirstDebuffColumn(a)
+    local pinned=mainReserved and icons and icons.weakenedSoulSet
     a.mixedPublicCount=current and not a.publicDebuffs and icons and icons.count and icons.count[1] or 0
     HBCA_UpdateDebuffRowPolicy(button,a,publicDispels)
     if a.publicDebuffs or (current and state.publicShield) then
         HBCA_SetNativeSlotShown(button,a,false)
-        HBCA_ShowDebuffRow(a,false)
+        HBCA_SetShieldLockoutReserved(button,a,false)
+        HBCA_ShowDebuffRow(a,pinned)
         if icon then icon:Hide() end
         return
     end
     if HBCA_SetNativeSlotShown(button,a,a.shieldLockoutVisible and a.unit==button.unit
             and HBCA_NativeBuffContext() and HBCA_WeakenedSoulWanted(button)) then
-        HBCA_ShowDebuffRow(a,false)
+        HBCA_SetShieldLockoutReserved(button,a,false)
+        HBCA_ShowDebuffRow(a,mainReserved)
         if icon then icon:Hide() end
         return
     end
@@ -1675,22 +1728,23 @@ local function HBCA_RefreshShieldLockout(button)
     local set=start and HealBot_Aura_GetTrackedDebuffIconSet(button,6788)
     local slots=set and hbv_Skins_GetIconVar("MAXDICONS",button.frame,set)
     if not slots or slots<1 then
-        HBCA_ShowDebuffRow(a,false)
+        HBCA_SetShieldLockoutReserved(button,a,false)
+        HBCA_ShowDebuffRow(a,pinned)
         icon:Hide()
         return
     end
-    local reserve=set==1 and a.mixedPublicCount==0
+    local fixed=a.weakenedSoulLayout and a.weakenedSoulLayout.debuffPosition and a.weakenedSoulLayout.iconSet==set
+    local reserve=fixed and mainReserved or not fixed and set==1 and a.mixedPublicCount==0
     HBCA_ShowDebuffRow(a,reserve)
-    local debuffs=button.icon and button.icon.debuff
-    if reserve and a.dbAfterShield then
+    if fixed or (reserve and a.dbAfterShield) then
         slots=0
     elseif set==1 and a.db then
         slots=math.min(a.dbLayout.limit or 6,HBCA_Defaults().CombatAurasDebuffs or 3)
     else
-        slots=debuffs and debuffs.count and debuffs.count[set] or 0
+        slots=icons and icons.count and icons.count[set] or 0
     end
-    local layout=HBCA_SkinLayout(button,"db",set)
-    layout.slots=slots
+    local layout=fixed and a.weakenedSoulLayout or HBCA_SkinLayout(button,"db",set)
+    if not fixed then layout.slots=slots end
     local g=HBCA_Defaults()
     if not HBCA_SameLayout(icon.layout,layout) then
         local size=layout.size or g.CombatAurasSize or 12
@@ -1718,6 +1772,7 @@ local function HBCA_RefreshShieldLockout(button)
         icon.cooldown:SetCooldown(start,duration)
         icon.start=start
     end
+    HBCA_SetShieldLockoutReserved(button,a,not not fixed)
     icon:Show()
 end
 
@@ -1776,6 +1831,7 @@ local function HBCA_HideButton(button)
     HBCA_ShowDebuffRow(a,false)
     a.shieldLockoutVisible=false
     HBCA_SetNativeSlotShown(button,a,false)
+    HBCA_SetShieldLockoutReserved(button,a,false)
     if a.shieldLockout then a.shieldLockout:Hide() end
     HBCA_SetLegacyBuffsShown(button, true)
     for set,row in pairs(a.extra) do
@@ -1815,7 +1871,10 @@ local function HBCA_SetButtonShown(button, show)
     local vis=not not ((show or HBCA_Defaults().CombatAurasPersistDebuffs) and HBCA_Enabled() and button.unit and button.frame and button.frame<10 and
                        button.status and button.status.events and (HEALBOT_FOREVER or button:IsShown()))
     if HEALBOT_FOREVER and vis and not UnitIsConnected(button.unit) then vis=false end
-    if a.db and a.db.hbcaBudgetFailure and not InCombatLockdown() then a.db.hbcaBudgetFailure=nil end
+    if not InCombatLockdown() then
+        if a.db then a.db.hbcaBudgetFailure=nil end
+        if a.dbAfterShield then a.dbAfterShield.hbcaBudgetFailure=nil end
+    end
     local retargeted=vis and button.unit~=a.unit
     if retargeted then
         local okH=not a.hot or pcall(a.hot.SetUnit, a.hot, button.unit)
@@ -1905,12 +1964,18 @@ local function HBCA_PrepareButtonRows(button,a,filters)
     if not HEALBOT_FOREVER or dbLayout.dispelSignature~="" then
         local dbFilter=HEALBOT_FOREVER and {includeDispelTypes=dbLayout.dispelTypes,excludeSpellIDs=dbLayout.excludedSpellIDs} or nil
         if not a.db then a.db=build("db",dbLayout,1,dbFilter) end
-        if a.db and not a.dbAfterShield and HEALBOT_FOREVER and HealBot_Forever_GetShieldLockout and select(2,UnitClass("player"))=="PRIEST" then
+        local reserve=HBCA_ReserveFirstDebuffColumn(a)
+        if a.db and not a.dbAfterShield and (reserve or (HEALBOT_FOREVER and HealBot_Forever_GetShieldLockout
+            and select(2,UnitClass("player"))=="PRIEST")) then
             local shifted={}
             for key,value in pairs(dbLayout) do shifted[key]=value end
-            local size=shifted.size or HBCA_Defaults().CombatAurasSize or 12
-            local direction=shifted.point:find("RIGHT",1,true) and -1 or 1
-            shifted.x=shifted.x+(size+shifted.spacing)*direction
+            if reserve then
+                HBCA_ShiftDebuffRow(button,HBCA_Defaults(),shifted,a.weakenedSoulLayout[1])
+            else
+                local size=shifted.size or HBCA_Defaults().CombatAurasSize or 12
+                local direction=shifted.point:find("RIGHT",1,true) and -1 or 1
+                shifted.x=shifted.x+(size+shifted.spacing)*direction
+            end
             a.dbAfterShield=build("db",shifted,1,dbFilter)
         end
     end
@@ -2137,6 +2202,7 @@ function HealBot_Forever_SetWeakenedSoulNativeEnabled(enabled)
         else
             HBCA_AttachDeferred()
         end
+        if HealBot_Aura_RefreshDebuffIconVisibility then HealBot_Aura_RefreshDebuffIconVisibility() end
     end
     if HealBot_Options_WeakenedSoulPosition_Refresh then HealBot_Options_WeakenedSoulPosition_Refresh() end
     return true
@@ -2150,6 +2216,7 @@ function HealBot_Forever_SetWeakenedSoulPosition(position)
         if g.CombatAurasNativeWeakenedSoul then
             for button in pairs(known) do deferred[button]=true end
             HBCA_AttachDeferred()
+            if HealBot_Aura_RefreshDebuffIconVisibility then HealBot_Aura_RefreshDebuffIconVisibility() end
         end
     end
     if HealBot_Options_WeakenedSoulPosition_Refresh then HealBot_Options_WeakenedSoulPosition_Refresh() end

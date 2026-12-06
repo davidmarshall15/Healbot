@@ -95,11 +95,17 @@ do
     local main=assert(slot())
     assert(main~=above and not above.enabled)
     assert(main.point[1]=='BOTTOMLEFT' and main.point[2]==b and main.point[3]=='BOTTOMLEFT')
-    assert(main.point[4]==3+2*(22+1) and main.point[5]==-4,
-        'the main set must leave room for readable debuffs even with no native dispel group')
+    assert(main.point[4]==3 and main.point[5]==-4,
+        'the native slot should use the first skin position')
     assert(main.groups.hbcaweakenedSoul.icon:GetWidth()==22)
     assert(main.level==36,'native aura must be above the unit text frame')
     assert(not main.shown,'out of combat the legacy icon should own the display')
+    local offset,first=e.HealBot_Forever_GetWeakenedSoulDebuffSlots(b,1)
+    assert(offset==0 and first,'the legacy icon should be pinned to the same first slot')
+    d.combat(true)
+    assert(main.shown and e.HealBot_Forever_GetWeakenedSoulDebuffSlots(b,1)==1,
+        'ordinary debuffs must leave the first slot open when the native icon owns it')
+    d.combat(false)
 
     g.CustomDebuffsIconSet={[6788]=nil,['Weakened Soul']=2}
     d.hook('HealBot_Aura_ConfigDebuffs')
@@ -112,9 +118,11 @@ do
     d.skin.double=true
     d.hook('HealBot_Aura_ConfigDebuffs')
     local double=assert(slot())
-    assert(double.point[4]==-5-(19+1) and double.point[5]==8,
-        'the shared custom set should reserve a column in the correct direction')
+    assert(double.point[4]==-5 and double.point[5]==8,
+        'double rows should keep the Weakened Soul icon at their first anchor')
     assert(double.groups.hbcaweakenedSoul.icon.point[1]==double.point[1])
+    assert(e.HealBot_Forever_GetWeakenedSoulDebuffSlots(b,2,true)==2,
+        'a double row needs to leave both positions in the first column open')
 
     d.skin.double=false
     b.gref.icon[57]:SetPoint('BOTTOMLEFT',b,'BOTTOMLEFT',3,-4)
@@ -123,12 +131,53 @@ do
     g.CustomDebuffsIconSet[99]=3
     d.hook('HealBot_Skins_ResetSkin','bar',b)
     local shared=assert(slot())
-    assert(shared.point[4]==3+2*(26+1) and shared.groups.hbcaweakenedSoul.icon:GetWidth()==19,
-        'the widest occupied set at an identical anchor must determine the offset, not the icon size')
+    assert(shared.point[4]==3 and shared.groups.hbcaweakenedSoul.icon:GetWidth()==19,
+        'sharing an anchor must not move the Weakened Soul icon')
+    assert(e.HealBot_Forever_GetWeakenedSoulDebuffSlots(b,1,true)==1
+        and e.HealBot_Forever_GetWeakenedSoulDebuffSlots(b,3,true)==1,
+        'other debuff sets at the same anchor must leave the first slot open')
 
     slash('ws pos invalid')
     assert(slot()==shared and g.CombatAurasWeakenedSoulPosition=='debuff')
     assert(e.HealBot_Forever_SetWeakenedSoulPosition('name'))
     assert(slot()~=shared and slot().point[2]==b.gref.txt.text)
+end
+for _,double in ipairs({false,true}) do
+    local d=fixture('DRUID',4)
+    local e,g=d.env,d.globals
+    e.HealBot_Forever_GetDebuffTypes=function() return {Magic=true},'Magic' end
+    e.HealBot_Forever_WatchesWeakenedSoul=function() return true end
+    e.HealBot_Timers_Set=function() end
+    e.HealBot_DebuffSlowUpdate=function() end
+    local get=e.hbv_Skins_GetIconVar
+    e.hbv_Skins_GetIconVar=function(key,frame,set)
+        if key=='MAXDICONS' and set==1 then return 4 end
+        return get(key,frame,set)
+    end
+    g.CombatAurasNativeWeakenedSoul=true
+    g.CombatAurasWeakenedSoulPosition='debuff'
+    g.CombatAurasDebuffs=4
+    d.skin.double=double
+    local b=d.button()
+    b.gref.icon[51]:SetSize(22,22)
+    b.gref.icon[51]:SetPoint('BOTTOMLEFT',b,'BOTTOMLEFT',3,-4)
+    d.hook('HealBot_Skins_ResetSkin','bar',b)
+    local shifted,slot
+    for _,f in ipairs(d.frames) do
+        if f.groups.hbcadb and f.point[4]==3+(22+1) then shifted=f end
+        if f.groups.hbcaweakenedSoul then slot=f end
+    end
+    local reserved=double and 2 or 1
+    assert(shifted and slot and shifted.groups.hbcadb.options.maxFrameCount==4-reserved)
+    assert(not shifted.shown and not slot.shown)
+    d.combat(true)
+    assert(shifted.shown and slot.shown and slot.point[4]==3)
+    b.aura={debuff={scanUnit=b.unit,scanCombat=true}}
+    local offset,available=e.HealBot_CombatAuras_GetMixedDebuffSlots(b,4,1,reserved)
+    assert(offset==3 and available==1 and shifted.groups.hbcadb.options.maxFrameCount==3-reserved)
+    b.icon={debuff={weakenedSoulSet=1,count={1,0,0}}}
+    b.aura.debuff.publicShield=true
+    d.hook('HealBot_Aura_CheckUnitDebuffs',b)
+    assert(shifted.shown and not slot.shown,'readable Weakened Soul must keep the protected row shifted')
 end
 print('PASS: Weakened Soul name/bar/button anchors, buff/manual sizes, skin placement and collision spacing, deferred switching, and stable container geometry')
