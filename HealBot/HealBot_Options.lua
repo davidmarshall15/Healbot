@@ -8889,6 +8889,17 @@ function HealBot_Options_ShowRoleTankOnly_OnClick(self)
     end
 end
 
+function HealBot_Options_ShowRoleTankHealOnly_OnClick(self)
+    if hbv_Skins_GetFrameBoolean("Icons", "SHOWTHONLY", hb_lVars["Frame"])~=self:GetChecked() then
+        hbv_Skins_SetFrameVar(self:GetChecked(), "Icons", "SHOWTHONLY", hb_lVars["Frame"])
+        if HealBot_Action_FrameIsVisible(hb_lVars["Frame"]) then
+            if not hb_lVars["TestBarsOn"] then
+                HealBot_Timers_Set("AURA","ResetClassIconTexture")
+            end
+        end
+    end
+end
+
 function HealBot_IconClassIconSet_OnValueChanged(self)
       --HealBot_setCall("HealBot_IconClassVOffset_OnValueChanged")
     local val=floor(self:GetValue()+0.5)
@@ -28879,6 +28890,8 @@ function HealBot_Options_SkinsFramesIconsExtrasClassTab(tab)
         HealBot_Options_SetText(HealBot_Options_ShowRoleIcon,HEALBOT_SHOW_ROLE)
         HealBot_Options_ShowRoleTankOnly:SetChecked(hbv_Skins_GetFrameBoolean("Icons", "SHOWMTONLY", hb_lVars["Frame"]))
         HealBot_Options_SetText(HealBot_Options_ShowRoleTankOnly,HEALBOT_SHOW_ROLETANKONLY)
+        HealBot_Options_ShowRoleTankHealOnly:SetChecked(hbv_Skins_GetFrameBoolean("Icons", "SHOWTHONLY", hb_lVars["Frame"]))
+        HealBot_Options_SetText(HealBot_Options_ShowRoleTankHealOnly,HEALBOT_SHOW_ROLETANKHEALONLY or "only tanks and healers")
         HealBot_Options_IconClassPosition.initialize=HealBot_Options_IconClassPosition_DropDown
         UIDropDownMenu_SetText(HealBot_Options_IconClassPosition, HealBot_Options_Lists["IconPosition"][hbv_Skins_GetFrameVar("Icons", "CLASSONBAR", hb_lVars["Frame"])])
         local list=HealBot_Options_AnchorList(hbv_Skins_GetFrameVar("Icons", "CLASSONBAR", hb_lVars["Frame"]), true)

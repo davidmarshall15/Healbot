@@ -844,6 +844,7 @@ function HealBot_Lang_enALL()
     HEALBOT_SHOW_CLASS_AS_TEXT             ="as text";
     HEALBOT_SHOW_ROLE                      ="show role";
     HEALBOT_SHOW_ROLETANKONLY              ="only show tanks";
+    HEALBOT_SHOW_ROLETANKHEALONLY          ="only tanks and healers";
     HEALBOT_SHOW_PLAYERROLE                ="Show role";
     HEALBOT_SHOW_RAIDRANK                  ="Show rank";
     HEALBOT_SHOW_HIDEROLEWHENRANK          ="Hide role when rank exists";

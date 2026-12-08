@@ -881,17 +881,25 @@ function HealBot_Action_SetClassIconTexture(button)
     if UnitExists(button.unit) and hbv_Skins_GetFrameBoolean("Icons", "SHOWCLASS", button.frame) then
         local setRole=false
         local unitRole=HEALBOT_WORDS_UNKNOWN
+        -- "only show tanks and healers": keep units whose assigned role is TANK or HEALER.
+        local thOnly=hbv_Skins_GetFrameBoolean("Icons", "SHOWTHONLY", button.frame)
+        local mtOnly=hbv_Skins_GetFrameBoolean("Icons", "SHOWMTONLY", button.frame)
+        local function keep(role)
+            if not mtOnly and not thOnly then return true end
+            if HealBot_MainTanks[button.unit] then return true end
+            return thOnly and (role == "TANK" or role == "HEALER")
+        end
         if hbv_Skins_GetFrameBoolean("Icons", "SHOWROLE", button.frame) then
             unitRole=HealBot_Panel_UnitRole(button.unit, button.isplayer)
             if not HealBot_Media_retClassRoleIcon(unitRole) then
                 unitRole="DAMAGER"
             end
-            if HealBot_MainTanks[button.unit] or not hbv_Skins_GetFrameBoolean("Icons", "SHOWMTONLY", button.frame) then
+            if keep(unitRole) then
                 HealBot_Aura_ClassUpdate(button, unitRole)
             else
                 HealBot_Aura_ClassUpdate(button, false)
             end
-        elseif HealBot_MainTanks[button.unit] or not hbv_Skins_GetFrameBoolean("Icons", "SHOWMTONLY", button.frame) then
+        elseif keep(HealBot_Panel_UnitRole(button.unit, button.isplayer)) then
             HealBot_Aura_ClassUpdate(button, HealBot_Panel_classEN(button.unit))
         else
             HealBot_Aura_ClassUpdate(button, false)
