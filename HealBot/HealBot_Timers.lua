@@ -585,6 +585,7 @@ end
 
 function HealBot_Timers_EnteringWorld()
       --HealBot_setCall("HealBot_Timers_EnteringWorld")
+    if HEALBOT_FOREVER then HealBot_Action_UpdateForeverSpellLoadout() end
     HealBot_Timers_Set("LAST","TargetFocusUpdate",true)
     HealBot_Timers_Set("LAST","ResetUnitStatus",true)
     HealBot_Timers_Set("SKINS","UpdateEmergBars",true)

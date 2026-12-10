@@ -5225,11 +5225,16 @@ end
 
 local foreverSpellGroup
 
+function HealBot_Action_GetForeverSpecGroup()
+    return foreverSpellGroup
+end
+
 function HealBot_Action_UpdateForeverSpellLoadout()
     local getGroup=C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
     local group=getGroup and getGroup()
-    if (group==1 or group==2) and group~=foreverSpellGroup then
+    if not HealBot_issecretvalue(group) and (group==1 or group==2) and group~=foreverSpellGroup then
         foreverSpellGroup=group
+        HealBot_Timers_Set("OOC","DisableCheck")
         if HealBot_Config.Profile==1 then
             HealBot_Timers_Set("PLAYER","LoadProfile")
             HealBot_Timers_Set("PLAYER","CheckSpellsValid",true)

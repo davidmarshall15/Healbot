@@ -7730,10 +7730,32 @@ function HealBot_Options_DisableHealBotSolo_OnClick(self)
     end
 end
 
+local function HealBot_Options_DisableSpec()
+    local name=HealBot_Config.Spec
+    local checked=HealBot_Config.DisableOnSpec[name]
+    if HEALBOT_FOREVER then
+        local group=HealBot_Action_GetForeverSpecGroup()
+        -- Old entries used the shared spec name. Inherit them until this group is configured.
+        local override=HealBot_Config.DisableOnSpec[group]
+        if override~=nil then checked=override end
+        return group, (group==1 and DUAL_SPEC_PRIMARY) or (group==2 and DUAL_SPEC_SECONDARY) or name, checked
+    end
+    return name, name, checked
+end
+
+local function HealBot_Options_RefreshDisableSpec()
+    local key,label,checked=HealBot_Options_DisableSpec()
+    HealBot_Options_SetText(HealBot_Options_DisableHealBotSpec,HEALBOT_OPTIONS_DISABLEHEALBOTSPEC..label)
+    HealBot_Options_DisableHealBotSpec:SetChecked(checked)
+    if HEALBOT_FOREVER then HealBot_Options_DisableHealBotSpec:SetEnabled(key~=nil) end
+end
+
 function HealBot_Options_DisableHealBotSpec_OnClick(self)
       --HealBot_setCall("HealBot_Options_DisableHealBotSpec_OnClick")
-    if HealBot_Config.DisableOnSpec[HealBot_Config.Spec]~=self:GetChecked() then
-        HealBot_Config.DisableOnSpec[HealBot_Config.Spec]=self:GetChecked()
+    local key,_,checked=HealBot_Options_DisableSpec()
+    local disable=not not self:GetChecked()
+    if key and checked~=disable then
+        HealBot_Config.DisableOnSpec[key]=disable
         HealBot_Timers_Set("OOC","DisableCheck")
     end
 end
@@ -7753,9 +7775,11 @@ function HealBot_Options_DisableCheck()
     elseif not IsInRaid() and not IsInGroup() then
         z=1
     end
-    if HealBot_Config.DisableOnSpec[HealBot_Config.Spec] then
+    local _,_,disableOnSpec=HealBot_Options_DisableSpec()
+    if disableOnSpec then
         z=1
     end
+    if HealBot_Options_DisableHealBotSpec:IsVisible() then HealBot_Options_RefreshDisableSpec() end
     if HealBot_Config.DisabledNow~=z then
         if z == 0 then
             HealBot_Timers_Set("OOC","EnableHealBot")
@@ -26715,6 +26739,7 @@ end
 
 function HealBot_Options_GeneralTab(tab)
       --HealBot_setCall("HealBot_Options_GeneralTab")
+    HealBot_Options_RefreshDisableSpec()
     if not HealBot_Options_TabRunOnce[tab] then
         HealBot_Options_Theme.initialize=HealBot_Options_Theme_DropDown
         UIDropDownMenu_SetText(HealBot_Options_Theme, HealBot_Options_Lists["Themes"][HealBot_Globals.OptionsTheme])
@@ -26752,7 +26777,6 @@ function HealBot_Options_GeneralTab(tab)
         HealBot_Options_SetText(HealBot_Options_OptionsOpacityAdj,HEALBOT_OPTIONS_OPTIONSOPACITY)
         HealBot_Options_SetText(HealBot_Options_DisableHealBotOpt,HEALBOT_OPTIONS_DISABLEHEALBOT)
         HealBot_Options_SetText(HealBot_Options_DisableHealBotSolo,HEALBOT_OPTIONS_DISABLEHEALBOTSOLO)
-        HealBot_Options_SetText(HealBot_Options_DisableHealBotSpec,HEALBOT_OPTIONS_DISABLEHEALBOTSPEC..HealBot_Config.Spec)
         HealBot_Options_SetLabel("healbotcmdfontstr",HEALBOT_OPTIONS_COMMANDS)
         HealBot_Options_SetText(HealBot_Options_EFClassDruid,HEALBOT_DRUID)
         HealBot_Options_SetText(HealBot_Options_EFClassHunter,HEALBOT_HUNTER)
@@ -30609,7 +30633,6 @@ function HealBot_Options_SkinsFramesInit()
     HealBot_Comms_About()
     HealBot_Options_DisableHealBotOpt:SetChecked(HealBot_Config.DisableHealBot)
     HealBot_Options_DisableHealBotSolo:SetChecked(HealBot_Config.DisableSolo)
-    HealBot_Options_DisableHealBotSpec:SetChecked(HealBot_Config.DisableOnSpec[HealBot_Config.Spec])
     --HealBot_Options_SelectSpellsFrame:Hide()
     HealBot_Options_NewSkinb:Disable()
     HealBot_Options_SetLabel("HealBot_Options_ScaleFrameText",HEALBOT_OPTIONS_SKINTEXT)

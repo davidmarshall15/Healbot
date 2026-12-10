@@ -1782,12 +1782,13 @@ end
 
 function HealBot_Register_Events()
       --HealBot_setCall("HealBot_Register_Events")
+    -- A reload can start disabled; switching talent groups must still wake HealBot.
+    if HEALBOT_FOREVER then
+        HealBot_RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+        HealBot_RegisterEvent("PLAYER_TALENT_UPDATE")
+        HealBot_RegisterEvent("TRAIT_CONFIG_UPDATED")
+    end
     if HealBot_Config.DisabledNow == 0 then
-        if HEALBOT_FOREVER then
-            HealBot_RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
-            HealBot_RegisterEvent("PLAYER_TALENT_UPDATE")
-            HealBot_RegisterEvent("TRAIT_CONFIG_UPDATED")
-        end
         if HEALBOT_GAME_VERSION>1 then
             HealBot:RegisterEvent("PLAYER_FOCUS_CHANGED");
         end
