@@ -38,6 +38,7 @@ local roleTextures={}
 local classTextures={}
 local rankTextures={}
 local targetTextures={}
+local targetSheets={}
 local rcTextures={}
 local stateTextures={}
 local combatTextures={}
@@ -98,6 +99,9 @@ function HealBot_Media_setTargetIcons()
     targetTextures[6]="Interface\\Addons\\HealBot\\Images\\target\\" .. iSet .. "\\Square.tga"
     targetTextures[7]="Interface\\Addons\\HealBot\\Images\\target\\" .. iSet .. "\\Cross.tga"
     targetTextures[8]="Interface\\Addons\\HealBot\\Images\\target\\" .. iSet .. "\\Skull.tga"
+    for i=0,8 do
+        targetSheets[i]="Interface\\Addons\\HealBot\\Images\\target\\"..iSet.."\\Markers"..i..".tga"
+    end
     if currentSet["TARGET"] ~= iSet then
         HealBot_IconTarget_UpdateIcons()
         HealBot_Timers_Set("SKINS","IconUpdAllTarget",true)
@@ -155,6 +159,10 @@ end
 
 function HealBot_Media_retTargetIcon(id)
     return targetTextures[id]
+end
+
+function HealBot_Media_retTargetSheet(id)
+    return targetSheets[id]
 end
 
 function HealBot_Media_retReadyCheckIcon(id)

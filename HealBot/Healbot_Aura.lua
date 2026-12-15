@@ -224,6 +224,11 @@ function HealBot_Aura_RemoveIcon(button, index)
             button.icon.extra.classtexture=false
         elseif index == 92 then
             button.icon.extra.targeticon=0
+            local icons=HealBot_UnitExtraIcons[button.id]
+            if icons and icons[92].usingSheet then
+                icons[92].layer:Hide()
+                icons[92].usingSheet=false
+            end
         elseif index == 93 then
             button.icon.extra.readycheck=false
         end
@@ -317,7 +322,11 @@ function HealBot_Aura_UpdateExtraIcon(button, iconData, index)
     else
         hb_lVars["exIconAlpha"]=button.status.alpha or 1
     end
-    button.gref.icon[index]:SetAlpha(hb_lVars["exIconAlpha"])
+    if index==92 and iconData.usingSheet then
+        iconData.layer:SetAlpha(hb_lVars["exIconAlpha"])
+    else
+        button.gref.icon[index]:SetAlpha(hb_lVars["exIconAlpha"])
+    end
 end
 
 local dbSecsLeft, dbRetAlpha, dbFadeDiff, dbNextAuraUpdate, dbMaxAlpha, dbMaxDur=0,0,0,1,1,1
@@ -735,23 +744,112 @@ function HealBot_Aura_AuraWatchRaidTargetClear()
     hbAuraWatchRaidTarget={}
 end
 
-local rtuPrevId=false
-function HealBot_Aura_RaidTargetUpdate(button, iconID)
-        --HealBot_setCall("HealBot_Aura_RaidTargetUpdate", button)
-    rtuPrevId=button.icon.extra.targeticon
-    button.icon.extra.targeticon=iconID
-    if button.icon.extra.targeticon~=rtuPrevId and HealBot_UnitExtraIcons[button.id] then
-        if not HealBot_Media_retTargetIcon(button.icon.extra.targeticon) then
-            HealBot_Aura_RemoveIcon(button, 92)
-        elseif not HealBot_UnitExtraIcons[button.id][92].current or
-           HealBot_UnitExtraIcons[button.id][92]["texture"]~=HealBot_Media_retTargetIcon(button.icon.extra.targeticon) then
-            HealBot_UnitExtraIcons[button.id][92]["texture"]=HealBot_Media_retTargetIcon(button.icon.extra.targeticon)
-            HealBot_UnitExtraIcons[button.id][92].current=true
-            HealBot_Aura_AddExtraIcon(button, 92)
+-- Select the actual artwork on a regular texture. MaskTexture coordinates
+-- transform the mask relative to the icon and can expose adjacent markers.
+local function CreateRaidTargetLayer(anchor)
+    local layer=CreateFrame("Frame", nil, anchor:GetParent())
+    layer:Hide()
+    layer:EnableMouse(false)
+    layer:SetAllPoints(anchor)
+    layer:SetClipsChildren(true)
+    local art=CreateFrame("Frame", nil, layer)
+    art:EnableMouse(false)
+    art:SetPoint("CENTER",layer,"CENTER")
+    layer.art=art
+    layer.icons={}
+    layer.count=0
+    for i=1,8 do
+        local icon=art:CreateTexture(nil, "ARTWORK")
+        if not icon.SetSpriteSheetCell then return false end
+        icon:SetAllPoints(art)
+        icon:Hide()
+        layer.icons[i]=icon
+    end
+    return layer
+end
+
+function HealBot_Aura_PrepareRaidTarget(button, zoom)
+    local icons=HealBot_UnitExtraIcons[button.id]
+    if not HEALBOT_MIDNIGHT or not icons then return end
+    local slot=icons[92]
+    if slot.layer==nil and not InCombatLockdown() then
+        local ok,layer=pcall(CreateRaidTargetLayer,button.gref.icon[92])
+        slot.layer=ok and layer or false
+    end
+    local layer=slot.layer
+    if layer then
+        -- Zoom geometrically. SetTexCoord would overwrite the native cell.
+        local size=button.gref.icon[92]:GetWidth()/(1-2*math.min(.25,math.max(0,zoom)))
+        if size~=layer.size then
+            layer.art:SetSize(size,size)
+            layer.size=size
         end
-        if hbAuraWatchRaidTarget[button.unit] then
-            HealBot_Plugin_AuraWatch_RaidTargetUpdate(button)
+    end
+end
+
+local function PaintRaidTargetLayer(layer, index, checked)
+    -- The usual case is one sheet and one draw. Filtered sheets have
+    -- transparent pixels everywhere except the enabled marker's own cell.
+    local all=true
+    for i=1,8 do
+        if not checked[i] then all=false; break end
+    end
+    local count=0
+    for i=1,8 do
+        if checked[i] then
+            count=count+1
+            local icon=layer.icons[count]
+            local path=HealBot_Media_retTargetSheet(all and 0 or i)
+            if not path then return false end
+            if icon.sheetPath~=path then
+                if not icon:SetTexture(path) then return false end
+                icon.sheetPath=path
+            end
+            icon:SetSpriteSheetCell(16,4,4) -- clear if an absent mark is a no-op
+            icon:SetSpriteSheetCell(index,4,4)
+            if all then break end
         end
+    end
+    for i=count+1,layer.count do layer.icons[i]:Hide() end
+    for i=layer.count+1,count do layer.icons[i]:Show() end
+    layer.count=count
+    return count>0
+end
+
+function HealBot_Aura_RaidTargetUpdate(button, index, checked)
+    local icons=HealBot_UnitExtraIcons[button.id]
+    if not icons then return end
+    local slot,previous=icons[92],button.icon.extra.targeticon
+    if checked and HEALBOT_MIDNIGHT and slot.layer==nil then
+        HealBot_Aura_PrepareRaidTarget(button,hbv_Skins_GetFrameVar("Icons","TARGETZOOM",button.frame) or 0)
+    end
+    local publicID,usingSheet=0,false
+    if HealBot_issecretvalue(index) then
+        if slot.layer and checked then
+            local ok,painted=pcall(PaintRaidTargetLayer,slot.layer,index,checked)
+            usingSheet=ok and painted
+        end
+    elseif index and (not checked or checked[index]) then
+        publicID=index
+    end
+    button.icon.extra.targeticon=publicID
+    if usingSheet then
+        button.gref.icon[92]:SetAlpha(0)
+        slot.usingSheet,slot.current=true,true
+        HealBot_Aura_UpdateExtraIcon(button,slot,92)
+        slot.layer:Show()
+    else
+        local path=HealBot_Media_retTargetIcon(publicID)
+        if not path then
+            if slot.current then HealBot_Aura_RemoveIcon(button,92) end
+        elseif slot.usingSheet or not slot.current or slot.texture~=path then
+            if slot.usingSheet then slot.layer:Hide() end
+            slot.usingSheet,slot.current,slot.texture=false,true,path
+            HealBot_Aura_AddExtraIcon(button,92)
+        end
+    end
+    if previous~=publicID and hbAuraWatchRaidTarget[button.unit] then
+        HealBot_Plugin_AuraWatch_RaidTargetUpdate(button)
     end
 end
 

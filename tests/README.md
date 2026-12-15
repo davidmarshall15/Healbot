@@ -1,5 +1,13 @@
 # Forever compatibility regression tests
 
+`raid_markers.lua` checks the eight raid marks against the original pixels in
+all three icon sets, including filtered cells, marker removal, skin zoom and
+class/role placement. After changing the target icons, run
+`lua tools/pack_raid_markers.lua` from the repository root to rebuild the
+4×4 sheets. In Forever, cycle through all eight marks on yourself and another
+player, clear them and repeat with a filtered mark. Check that the entire icon
+changes and that the role remains visible.
+
 `equipped_extra_buff.lua` covers bag items and equipped items through modern and
 legacy APIs. `forbidden_aura_opacity.lua` verifies that forbidden native textures
 and rejected opacity writes do not interrupt updates to accessible icons.

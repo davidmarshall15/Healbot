@@ -94,6 +94,11 @@ eq(type(env.SlashCmdList.HEALBOTLIVEPERF),"function","timing can be enabled expl
 registered=eventFrame.events
 local refresh=env.HealBot_Forever_RefreshTarget
 local debuffRebinds=0
+local markerRefreshes=0
+env.HealBot_RaidTargetUpdate=function(button)
+    assert(calls[button],"refreshed a raid mark on an unrelated bar")
+    markerRefreshes=markerRefreshes+1
+end
 env.HealBot_Forever_RebindDebuffScan=function() debuffRebinds=debuffRebinds+1 end
 env.HealBot_Forever_RefreshTarget=function(button)
     refreshed=refreshed+1
@@ -121,6 +126,7 @@ end
 local function dispatch(event,unit,routedUnit)
     walked,refreshed,queried,secretChecks,dispatched=0,0,0,0,0
     debuffRebinds=0
+    markerRefreshes=0
     calls={}
     -- Native filtering resolves which unit changed independently of the
     -- payload's spelling/readability; selected party/raid aliases may match.
@@ -132,6 +138,7 @@ local function dispatch(event,unit,routedUnit)
 end
 
 local function work(expected,label)
+    eq(markerRefreshes,expected,label..": marks follow changed target bindings")
     eq(debuffRebinds,expected,label..": only changed target bindings invalidate harmful state")
     eq(refreshed,expected,label..": refresh calls")
     eq(walked,expected,label..": only relevant buttons traversed")

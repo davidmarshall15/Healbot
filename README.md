@@ -23,6 +23,7 @@ Role icons on HealBot frames
   - Use Position, Anchor, Scale and the horizontal/vertical offsets in the same panel to place the icon.
   - The Blizzard Forever presets include visible role icons by default on new imports. For an already imported skin, enable Show Class and Show role in the panel above; no reimport is required.
   - Role icons use the same slot as class icons. Turning off Show role returns to the class icon; turning off Show Class hides the slot.
+  - On Forever, if the default left raid marker overlaps the class or role icon, HealBot displays the marker on the right. To place it yourself, change its anchor or offsets under Skins > Frames > Icons > Extras > Raid Target.
 
 Debuffs after combat on Forever
 -------------------------------
