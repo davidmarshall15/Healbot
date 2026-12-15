@@ -5675,7 +5675,9 @@ end
 function HealBot_IsItemInBag(itemID)
       --HealBot_setCall("HealBot_IsItemInBag")
     if itemID then
-        return HealBot_ItemsInBags[itemID]
+        if HealBot_ItemsInBags[itemID] then return true end
+        local equipped=C_Item and C_Item.IsEquippedItem or IsEquippedItem
+        return equipped and equipped(itemID) or false
     else
         return false
     end

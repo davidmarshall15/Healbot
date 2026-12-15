@@ -208,6 +208,41 @@ check("Absent skin configuration waits without touching frames",[=[
     tick()
     assert(calls.created==4 and calls.styled==1 and #pending==0)
 ]=])
+check("Disabling initialized party arrivals cancels preparation and repeated syncs stay idle",[=[
+    loaded=true; HealBot_Media_Register()
+    local donor={unit="player",frame=1,status={active=true},IsShown=function() return true end,
+        gref={Bar={GetCenter=function() return 0,0 end}}}
+    HealBot_Buttons={donor}
+    function UnitExists(unit) return unit=="player" end
+    function BindRow(row) row.bound=true end
+    function RegisterUnitWatch(row) assert(row.bound); row.watched=true end
+    function UnregisterUnitWatch(row) row.watched=false end
+    function SkinExtras() end
+    local builds=0
+    function HealBot_Forever_PrepareArrivalAuraContext() return {} end
+    function HealBot_Forever_SkinArrivalAuras() builds=builds+1 end
+    function HealBot_Forever_UpdateArrivalAuras() end
+    API.queue(); tick(); API.render()
+    assert(calls.created==4 and builds==1,"expected initialized party rows and pending preparation")
+    for _,row in ipairs(createdRows) do
+        assert(row.reserve and row.watched)
+        row.Hide=function(self) self.hidden=true end
+    end
+    HealBot_Globals.ForeverPartyJoin=false
+    -- Mirrors the report: an existing party panel, disabled arrivals, no donor,
+    -- and repeated queued roster callbacks. QueueReserveAuras must be local and
+    -- available even when Sync never enters its enabled branch.
+    HealBot_Buttons={}
+    for event=1,18 do
+        API.queue(); tick(); API.render()
+        assert(#pending==0 and not API.queued(),"disabled sync keeps retrying")
+        assert(builds==1,"disabled sync did not cancel native preparation")
+        for _,row in ipairs(createdRows) do
+            assert(not row.reserve and not row.watched and row.hidden)
+        end
+    end
+    assert(calls.created==4 and calls.styled==1,"disabled sync rebuilt party rows")
+]=])
 check("Each reserve sync shares a fresh aura batch", [=[
     loaded=true; HealBot_Media_Register()
     local donor={unit="player",frame=1,status={active=true},IsShown=function() return true end,

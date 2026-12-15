@@ -152,21 +152,24 @@ local function frame()
     function f:GetValue() return self.value end
     function f:SetMinMaxValues(a,b) self.minimum,self.maximum=a,b end
     function f:SetStatusBarColor(...) self.color={...} end
-    function f:GetStatusBarTexture() return self end
+    function f:GetStatusBarTexture() return self.statusTexture or self end
     function f:SetShown(v) self.shown=v end
     function f:Hide() self.shown=false end
     function f:Show() self.shown=true end
-    function f:GetWidth() return 100 end
-    function f:GetHeight() return 20 end
+    function f:GetWidth() return self.width or 100 end
+    function f:GetHeight() return self.height or 20 end
     function f:GetOrientation() return self.orientation end
     function f:GetReverseFill() return self.reverse end
     function f:SetOrientation(v) self.orientation=v end
     function f:SetReverseFill(v) self.reverse=v end
-    function f:GetFrameLevel() return 20 end
+    function f:GetFrameLevel() return self.level or 20 end
+    function f:SetFrameLevel(v) self.level=v end
+    function f:SetSize(w,h) self.width,self.height=w,h end
+    function f:ClearAllPoints() self.point=nil; self.layoutWrites=(self.layoutWrites or 0)+1 end
     function f:SetPoint(...) self.point={...} end
     function f:SetText(v) self.text=v end
     function f:SetTextColor(...) self.textColor={...} end
-    for _,name in ipairs({"EnableMouse","ClearAllPoints","SetSize","SetFrameLevel","SetParent",
+    for _,name in ipairs({"EnableMouse","SetParent",
         "SetDrawLayer","SetMouseClickEnabled","SetMouseMotionEnabled","SetUnit","AddAuraGroup","SetEnabled",
         "RegisterEvent","RegisterUnitEvent","SetScript","SetAlpha","UpdateAllAuras"}) do f[name]=noop end
     return f
@@ -448,4 +451,72 @@ eq(partial.absorb~=oldAbsorb,true,"partial bar replaced outside combat")
 eq(oldAbsorb.shown,false,"replaced partial bar stays hidden")
 eq(partial.absorb.value,15,"repaired bar draws absorbs")
 eq(partial.absorbOverlay~=nil,true,"repair restores shield overlay")
+
+-- Raid-sized bursts must still render changing protected amounts, without
+-- rebuilding the geometry of both prediction bars for every unit event.
+skin.IC=6;skin.AC=6
+local raid={}
+for i=1,40 do
+    local button={}
+    for key,value in pairs(b) do button[key]=value end
+    button.unit="raid"..i
+    button.health={}
+    button.gref={}
+    for key,value in pairs(b.gref) do button.gref[key]=value end
+    for _,key in ipairs({"Bar","InHeal","Absorb","Shield"}) do button.gref[key]=frame() end
+    button.foreverIncoming=nil
+    hooks.HealBot_Action_RegisterUnitEvents(button)
+    raid[i]=button
+end
+for wave=1,20 do
+    values.totalIncomingHeals=secret(wave)
+    values.totalDamageAbsorbs=secret(21-wave)
+    for _,button in ipairs(raid) do env.HealBot_Forever_UpdatePrediction(button) end
+end
+local writes=0
+for _,button in ipairs(raid) do
+    local prediction=button.foreverIncoming
+    writes=writes+prediction.bar.layoutWrites+prediction.absorb.layoutWrites
+    eq(prediction.bar.value,20,"raid burst updates protected healing")
+    eq(prediction.absorb.value,1,"raid burst updates protected shields")
+end
+eq(writes,80,"40 bars retain initial geometry through 20 event waves")
+local rb=raid[1]
+local rp=rb.foreverIncoming
+rb.gref.Bar.width=180;rb.gref.Bar.height=30
+env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.bar.width,180,"resize changes heal width")
+eq(rp.absorb.height,30,"resize changes shield height")
+for _,orientation in ipairs({"VERTICAL","HORIZONTAL"}) do
+    for _,reverse in ipairs({true,false}) do
+        rb.gref.Bar.orientation=orientation;rb.gref.Bar.reverse=reverse
+        env.HealBot_Forever_UpdatePrediction(rb)
+        eq(rp.bar.orientation,orientation,"orientation change propagated")
+        eq(rp.absorb.reverse,reverse,"reverse fill change propagated")
+        eq(rp.absorb.point[3],orientation=="VERTICAL" and (reverse and "BOTTOMLEFT" or "TOPLEFT")
+            or (reverse and "TOPLEFT" or "TOPRIGHT"),"anchor follows orientation and reverse fill")
+    end
+end
+rb.gref.InHeal.level=45;rb.gref.Absorb.level=46
+env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.bar.level,45,"heal level changes")
+eq(rp.absorb.level,46,"shield level changes")
+rb.gref.Bar.statusTexture=frame()
+rp.bar.statusTexture=frame()
+env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.bar.point[2],rb.gref.Bar.statusTexture,"replacement health texture reanchors healing")
+eq(rp.absorb.point[2],rp.bar.statusTexture,"replacement healing texture reanchors shields")
+skin.IC=1;env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.absorb.point[2],rb.gref.Bar.statusTexture,"disabled healing reanchors shields")
+skin.IC=6;env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.absorb.point[2],rp.bar.statusTexture,"reenabled healing restores shield anchor")
+-- An incomplete renderer can temporarily hand the same bar to the fallback.
+local overlay=rp.absorbOverlay
+rp.absorbOverlay=nil
+rb.gref.Bar.width=190
+env.HealBot_Forever_UpdateIncomingHeals(rb)
+eq(rp.bar.width,190,"fallback updates shared bar geometry")
+rb.gref.Bar.width=180;rp.absorbOverlay=overlay
+env.HealBot_Forever_UpdatePrediction(rb)
+eq(rp.bar.width,180,"recovery cannot reuse stale geometry from before fallback")
 print("PASS: "..passed.." native prediction/auxiliary assertions (mock APIs)")

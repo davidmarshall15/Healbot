@@ -1,5 +1,14 @@
 # Forever compatibility regression tests
 
+`equipped_extra_buff.lua` covers bag items and equipped items through modern and
+legacy APIs. `forbidden_aura_opacity.lua` verifies that forbidden native textures
+and rejected opacity writes do not interrupt updates to accessible icons.
+
+`native_icon_size.lua` compares native dimensions with the real ordinary skin
+sizing functions when legacy textures still have placeholder dimensions. It
+covers separate buff sets, debuff sizing, double rows, scale edits, raid reserves,
+manual overrides and deferred combat changes without allocating frames in combat.
+
 The target-event refresh and native-buff refresh suites count work performed by
 the real modules through mocked APIs. They cover dependency-filtered target
 events, unit-rebind cleanup, unchanged-policy reuse, combat setting changes,
