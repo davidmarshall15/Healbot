@@ -102,6 +102,73 @@ eq(active.event.buff,true,"buff refresh scheduled without UNIT_AURA")
 eq(active.event.debuff,true,"debuff refresh scheduled without UNIT_AURA")
 eq(inactive.aura,nil,"inactive buttons are untouched")
 
+-- A complete scan of a hunter pet should skip Stamina and Spirit while still
+-- checking other monitored buffs. Use localized names from the spell API.
+do
+    local fixture=assert(loadfile("tests/fixtures/public_helpful.lua"))()
+    local e,make,put,_,secretClass=fixture("party",true)
+    local classes={player="HUNTER",party1="HUNTER",party2="WARLOCK",raid3="HUNTER"}
+    local divine,prayer="Göttlicher Willen","Gebet der Willenskraft"
+    local fortitude,prayerOfFortitude="Machtwort: Seelenstärke","Gebet der Seelenstärke"
+    local names={[14752]=divine,[27681]=prayer,[1243]=fortitude,[21562]=prayerOfFortitude}
+    e.HBC_DIVINE_SPIRIT,e.HBC_PRAYER_OF_SPIRIT=14752,27681
+    e.HBC_POWER_WORD_FORTITUDE,e.HEALBOT_POWER_WORD_FORTITUDE=1243,21562
+    e.HealBot_WoWAPI_SpellName=function(id) return names[id] end
+    e.HealBot_WoWAPI_SpellCooldown=function() return 0,0 end
+    e.UnitClass=function(unit) return nil,classes[unit] end
+    e.HealBot_Data.PLAYERGROUP=1
+    local scope={Party=true,Raid=true}
+    e.HealBot_Options_retBuffWatchTarget=function() return scope end
+    local id=0
+    local function scan(token)
+        id=id+1
+        local b=make(token,id)
+        b.aura.buff.update=true
+        b.group,b.level=1,60
+        put({},false)
+        e.HealBot_Aura_CheckUnitBuffs(b,false)
+        return b.aura.buff.missingbuff,b.aura.buff.colbar
+    end
+    e.HealBot_Aura_SetBuffWatch(divine)
+    eq(scan("partypet1"),false,"Forever hunter party pet has no missing Divine Spirit warning")
+    eq(scan("raidpet3"),false,"Forever hunter raid pet has no missing Divine Spirit warning")
+    eq(scan("pet"),false,"the hunter's own pet token is recognized")
+    eq(scan("party1"),divine,"hunter player still gets a missing Divine Spirit warning")
+    eq(scan("partypet2"),divine,"warlock pet behavior is unchanged")
+    classes.party2=secretClass
+    eq(scan("partypet2"),divine,"restricted owner class does not suppress the warning")
+    scope={Party=true}
+    eq(scan("partypet1"),false,"party-only scope also excludes the hunter pet")
+    e.HealBot_Aura_ClearBuffWatch(divine)
+    e.HealBot_Aura_SetBuffWatch(prayer)
+    e.HealBot_Aura_SetBuffWatch("Thorns")
+    eq(scan("partypet1"),"Thorns","skipping Prayer of Spirit preserves the next buff warning")
+    eq(scan("party1"),prayer,"player still gets a missing Prayer of Spirit warning")
+
+    e.HealBot_Aura_ClearBuffWatch()
+    scope={Party=true,Raid=true}
+    e.HealBot_Aura_SetBuffWatch(divine)
+    e.HealBot_Aura_SetBuffWatch(fortitude)
+    local missing,color=scan("partypet1")
+    eq(missing,false,"Fortitude does not replace the suppressed Spirit warning")
+    eq(color,0,"a missing stat buff must not color the hunter pet bar")
+    eq(scan("pet"),false,"Fortitude is also skipped on the owner's pet")
+    e.HealBot_Aura_SetBuffWatch("Thorns")
+    eq(scan("partypet1"),"Thorns","skipping Spirit and Stamina preserves an eligible buff warning")
+    e.HealBot_Aura_ClearBuffWatch("Thorns")
+    e.HealBot_Aura_ClearBuffWatch(divine)
+    eq(scan("party1"),fortitude,"hunter player still gets a missing Fortitude warning")
+    classes.party2="WARLOCK"
+    eq(scan("partypet2"),fortitude,"warlock pet still gets a missing Fortitude warning")
+    e.HealBot_Aura_ClearBuffWatch(fortitude)
+    e.HealBot_Aura_SetBuffWatch(prayerOfFortitude)
+    eq(scan("raidpet3"),false,"Prayer of Fortitude is skipped on a hunter raid pet")
+    e.HealBot_Aura_SetBuffWatch("Thorns")
+    eq(scan("raidpet3"),"Thorns","skipping Prayer of Fortitude preserves other buff warnings")
+    e.HEALBOT_FOREVER=false
+    eq(scan("partypet1"),prayerOfFortitude,"other game versions retain their existing policy")
+end
+
 -- SmartCast uses current recipient level, not the previous slot occupant.
 local level=60
 local s=setmetatable({

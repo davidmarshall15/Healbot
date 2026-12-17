@@ -16,6 +16,13 @@ local shieldRoster=0
 local shieldRanks={[17]=true,[592]=true,[600]=true,[3747]=true,[6065]=true,
     [6066]=true,[10898]=true,[10899]=true,[10900]=true,[10901]=true,[25217]=true,[25218]=true}
 local lockoutDuration=15
+local renewedHopeCasts={}
+local renewedHopeHeals={
+    [2061]=true,[9472]=true,[9473]=true,[9474]=true,[10915]=true,[10916]=true,[10917]=true, -- Flash Heal
+    [2050]=true,[2052]=true,[2053]=true, -- Lesser Heal
+    [2054]=true,[2055]=true,[6063]=true,[6064]=true, -- Heal
+    [2060]=true,[10963]=true,[10964]=true,[10965]=true,[25314]=true, -- Greater Heal
+}
 local mendingByUnit={}
 local mendingAmount, mendingUntil
 local mendingBase={[401859]=172,[1240826]=298,[1240827]=413}
@@ -43,6 +50,7 @@ local function Disable()
     wipe(casts)
     wipe(renews)
     wipe(shieldCasts)
+    wipe(renewedHopeCasts)
     unresolvedShield=nil
     wipe(shieldLockouts)
     wipe(shieldNameOnly)
@@ -414,8 +422,8 @@ end
 
 function HealBot_Forever_GetShieldLockout(button)
     local record=ShieldRecord(button)
-    if record and not record.absent and GetTime()<record.start+lockoutDuration then
-        return record.start,lockoutDuration,record.submitted
+    if record and not record.absent and GetTime()<record.start+record.duration then
+        return record.start,record.duration,record.submitted
     end
 end
 
@@ -466,8 +474,24 @@ local function RefreshShieldLockouts(target)
     end
 end
 
+local function RemoveShieldCast(cast)
+    local removed=false
+    if cast.guid and shieldLockouts[cast.guid]==cast then shieldLockouts[cast.guid]=nil; removed=true end
+    if cast.name and shieldLockouts[cast.name]==cast then shieldLockouts[cast.name]=nil; removed=true end
+    if cast.name and shieldNameOnly[cast.name]==cast then shieldNameOnly[cast.name]=nil end
+    if cast.slot and shieldSlots[cast.slot]==cast then shieldSlots[cast.slot]=nil; removed=true end
+    return removed
+end
+
+local function ScheduleShieldExpiration(cast)
+    local duration=cast.duration
+    C_Timer.After(math.max(0,cast.start+duration-GetTime()),function()
+        if cast.duration==duration and RemoveShieldCast(cast) then RefreshShieldLockouts(cast) end
+    end)
+end
+
 local function StoreShieldCast(cast,start)
-    cast.start=start
+    cast.start,cast.duration=start,lockoutDuration
     if cast.slot and CurrentShieldSlot(cast,cast.slot) then shieldSlots[cast.slot]=cast end
     if cast.guid then shieldLockouts[cast.guid]=cast end
     if cast.name then
@@ -475,14 +499,7 @@ local function StoreShieldCast(cast,start)
         shieldNameOnly[cast.name]=not cast.guid and cast or nil
     end
     RefreshShieldLockouts(cast)
-    C_Timer.After(math.max(0,start+lockoutDuration-GetTime()),function()
-        local removed=false
-        if cast.guid and shieldLockouts[cast.guid]==cast then shieldLockouts[cast.guid]=nil; removed=true end
-        if cast.name and shieldLockouts[cast.name]==cast then shieldLockouts[cast.name]=nil; removed=true end
-        if cast.name and shieldNameOnly[cast.name]==cast then shieldNameOnly[cast.name]=nil end
-        if cast.slot and shieldSlots[cast.slot]==cast then shieldSlots[cast.slot]=nil; removed=true end
-        if removed then RefreshShieldLockouts(cast) end
-    end)
+    ScheduleShieldExpiration(cast)
 end
 
 local function FinishObservedShield(cast)
@@ -496,6 +513,71 @@ end
 
 local function ReadableTable(value)
     return not secret(value) and type(value)=="table" and (not canaccesstable or canaccesstable(value))
+end
+
+local function RenewedHopeRank()
+    local specs,traits=C_SpecializationInfo,C_Traits
+    if not specs or not specs.GetActiveSpecGroup or not specs.GetCombatConfigIDForSpecGroup
+        or not traits or not traits.GetNodeInfo then return end
+    local group=specs.GetActiveSpecGroup()
+    if secret(group) or (group~=1 and group~=2) then return end
+    local config=specs.GetCombatConfigIDForSpecGroup(group)
+    if secret(config) or type(config)~="number" or config<1 then return end
+    -- Forever's committed Renewed Hope trait (spell 425280) has one entry and
+    -- applies one second of reduction per rank. Ignore allocations in progress.
+    if not traits.ConfigHasStagedChanges then return end
+    local staged=traits.ConfigHasStagedChanges(config)
+    if secret(staged) or staged~=false then return end
+    local node=traits.GetNodeInfo(config,105835)
+    if not ReadableTable(node) or not ReadableTable(node.activeEntry) then return end
+    local entry,rank=node.activeEntry.entryID,node.activeEntry.rank
+    if secret(entry) or entry~=130564 or secret(rank) or type(rank)~="number"
+        or rank%1~=0 or rank<1 or rank>5 then return end
+    return rank,config
+end
+
+local function ShieldForTarget(target)
+    return shieldLockouts[target.guid] or (target.guid and shieldNameOnly or shieldLockouts)[target.name]
+end
+
+local function TrackRenewedHope(event,first,second,third)
+    if event=="UNIT_SPELLCAST_SENT" then
+        if secret(third) or not renewedHopeHeals[third] or not PublicString(first) or not PublicString(second) then return end
+        if renewedHopeCasts[second] or not next(shieldLockouts) then return end
+        local target=ResolveShieldTarget(first)
+        local shield=target and ShieldForTarget(target)
+        if not shield or shield.absent or GetTime()>=shield.start+shield.duration then return end
+        local ok,rank,config=pcall(RenewedHopeRank)
+        if not ok or not rank then return end
+        local heal={shield=shield,target=target,spell=third,rank=rank,config=config}
+        renewedHopeCasts[second]=heal
+        C_Timer.After(5,function()
+            if renewedHopeCasts[second]==heal then renewedHopeCasts[second]=nil end
+        end)
+        return
+    end
+    if not PublicString(first) then return end
+    local heal=renewedHopeCasts[first]
+    if not heal or heal.finished then return end
+    if event~="UNIT_SPELLCAST_SUCCEEDED" and event~="UNIT_SPELLCAST_FAILED"
+        and event~="UNIT_SPELLCAST_FAILED_QUIET" and event~="UNIT_SPELLCAST_INTERRUPTED" then return end
+    heal.finished=true
+    local shield=heal.shield
+    local now=GetTime()
+    if event~="UNIT_SPELLCAST_SUCCEEDED" or secret(second) or second~=heal.spell
+        or ShieldForTarget(heal.target)~=shield or shield.absent or now>=shield.start+shield.duration then return end
+    local ok,rank,config=pcall(RenewedHopeRank)
+    if not ok or rank~=heal.rank or config~=heal.config then return end
+    -- This record only supplies the fallback. Public and native aura timers
+    -- already show the game's updated expiration. A successful Penance cast
+    -- does not identify which of its separate healing ticks landed.
+    shield.duration=math.max(0,shield.duration-rank)
+    if now>=shield.start+shield.duration then
+        RemoveShieldCast(shield)
+    else
+        ScheduleShieldExpiration(shield)
+    end
+    RefreshShieldLockouts(shield)
 end
 
 local function MatchOwnedShield(cast,unit,aura,freshAddition)
@@ -684,6 +766,7 @@ end
 
 local function OnEvent(_,event,_,first,second,third)
     if TrackShieldCast(event,first,second,third) then return end
+    TrackRenewedHope(event,first,second,third)
     if event=="UNIT_SPELLCAST_SUCCEEDED" and not secret(second) and mendingBase[second] then
         StartMending(second)
         return
@@ -785,7 +868,11 @@ local function Install()
                 QueueShieldUnit(buttonsByUnit[unit])
             end
         end
-        if event=="PLAYER_ENTERING_WORLD" then unresolvedShield=nil; return end
+        if event=="PLAYER_ENTERING_WORLD" then
+            unresolvedShield=nil
+            wipe(renewedHopeCasts)
+            return
+        end
         if event=="GROUP_ROSTER_UPDATE" then
             for unit in pairs(mendingByUnit) do Safe(RefreshMendingUnit,unit) end
             for target in pairs(renews) do
