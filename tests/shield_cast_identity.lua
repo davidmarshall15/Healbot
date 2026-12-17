@@ -324,3 +324,85 @@ advance(364)
 direct(rows[1]);event("FAILED_QUIET","player","no-previous-send",600)
 cast(secret,"hotkey-after-local-failure",600);check(rows[1],nil)
 print("PASS: confirmed own shields follow current recipients, including independently corroborated applications, removal and expiry")
+
+-- A protected aura can still have a target-matched own shield estimate.
+-- Confirm the active group and talent rank on both ends of a direct heal.
+local rank,group,staged=2,1,false
+env.C_SpecializationInfo={
+    GetActiveSpecGroup=function() return group end,
+    GetCombatConfigIDForSpecGroup=function(spec) return 300+spec end,
+}
+env.C_Traits={
+    ConfigHasStagedChanges=function() return staged end,
+    GetNodeInfo=function(config,node)
+        assert(node==105835)
+        return {activeEntry={entryID=130564,rank=config==301 and rank or 0},ranksPurchased=5}
+    end,
+}
+local function duration(row,start,expected)
+    local shieldStart,shieldDuration=env.HealBot_Forever_GetShieldLockout(row)
+    assert(shieldStart==start and shieldDuration==expected,"incorrect estimated lockout")
+end
+advance(380)
+cast("Ze Lang","estimated-shield")
+cast("Ze Lake","unrelated-shield")
+advance(381)
+cast("Ze Lang","flash-heal",10917)
+duration(rows[1],380,13);duration(rows[2],380,15)
+cast("Ze Lang","flash-heal",10917)
+duration(rows[1],380,13) -- duplicated SENT/SUCCEEDED cannot shorten twice
+cast("Ze","ambiguous-heal",2050)
+cast(secret,"hidden-heal-target",2050)
+cast("Ze Lang","penance-cast",402174)
+event("SENT","party2","Ze Lang","other-priest-heal",2050)
+event("SUCCEEDED","player","other-priest-heal",2050)
+for _,failure in ipairs({"FAILED","FAILED_QUIET","INTERRUPTED"}) do
+    event("SENT","player","Ze Lang",failure,2054)
+    event(failure,"player",failure,2054)
+    event("SUCCEEDED","player",failure,2054)
+end
+event("SENT","player","Ze Lang","wrong-heal",2054)
+event("SUCCEEDED","player","wrong-heal",2055)
+event("SENT","player","Ze Lang","checked-spec",2054)
+group=2
+event("SUCCEEDED","player","checked-spec",2054)
+cast("Ze Lang","no-talent",2050)
+group=1;staged=true
+cast("Ze Lang","staged-talent",2050)
+staged=false;rank=secret
+cast("Ze Lang","opaque-talent",2050)
+rank=0
+cast("Ze Lang","uncommitted-rank",2050)
+duration(rows[1],380,13)
+rank=2
+advance(382)
+cast("Ze Lang","lesser-heal",2053)
+duration(rows[1],380,11)
+event("SENT","player","Ze Lang","old-shield-heal",6064)
+advance(383)
+cast("Ze Lang","fresh-shield")
+event("SUCCEEDED","player","old-shield-heal",6064)
+duration(rows[1],383,15) -- a heal cannot affect a different shield application
+rank=5
+cast("Ze Lang","heal",6064)
+duration(rows[1],383,10)
+advance(386)
+cast("Ze Lang","greater-heal",25314)
+duration(rows[1],383,5)
+advance(388)
+duration(rows[1],nil,nil);duration(rows[2],380,15)
+duration(rows[4],nil,nil)
+
+advance(400)
+cast("Ze Lang","next-shield")
+advance(409)
+cast("Ze Lang","before-final-removal",10917)
+duration(rows[1],400,10)
+local expirationUpdates=rows[1].updates
+cast("Ze Lang","ends-now",2050)
+duration(rows[1],nil,nil)
+assert(rows[1].updates==expirationUpdates+1 and rows[1].dirtyWhenQueued,
+    "immediate expiry should queue the recipient for a refresh")
+advance(415)
+assert(rows[1].updates==expirationUpdates+1,"superseded expiry timers refreshed a retired shield")
+print("PASS: Renewed Hope shortens the estimated shield timer for verified direct heals only")

@@ -1024,10 +1024,13 @@ end
 local hbCustomDebuffsCastBy={}
 local hbCustomDebuffsDisabled={}
 
-function HealBot_Aura_GetDebuffIconPreference(spellID, inCombat)
+function HealBot_Aura_GetDebuffIconPreference(spellID, inCombat, useDefault)
     local rules=HealBot_Globals and HealBot_Globals.DebuffIconVisibility
     local rule=rules and rules[spellID]
-    if rule then return rule[inCombat and "combat" or "rest"] end
+    local value=rule and rule[inCombat and "combat" or "rest"]
+    if value~=nil then return value end
+    -- Boosted Rest is the Camp Tent's cooldown.
+    if useDefault and HEALBOT_FOREVER and spellID==1229451 then return false end
 end
 
 function HealBot_Aura_GetHiddenDebuffIcons(inCombat)
@@ -1036,6 +1039,9 @@ function HealBot_Aura_GetHiddenDebuffIcons(inCombat)
     local rules=HealBot_Globals and HealBot_Globals.DebuffIconVisibility
     for spellID,rule in pairs(rules or {}) do
         if rule[state]==false then hidden[spellID]=true end
+    end
+    if HEALBOT_FOREVER and HealBot_Aura_GetDebuffIconPreference(1229451,inCombat,true)==false then
+        hidden[1229451]=true
     end
     return hidden
 end
@@ -1082,7 +1088,7 @@ local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex, pinned)
             for _,uid in ipairs(ordered) do
                 local id=HealBot_AuraDebuffXRef[uid].spellID
                 if (id~=6788 or (not ownsPinnedSlot and not button.hbcaNativeDebuffs))
-                    and HealBot_Aura_GetDebuffIconPreference(id,inCombat)~=false then
+                    and HealBot_Aura_GetDebuffIconPreference(id,inCombat,true)~=false then
                     wanted=wanted+1
                     if wanted>=available then break end
                 end
@@ -1109,7 +1115,7 @@ local function HealBot_Aura_SortDebuffIconSet(button, iconSet, sIndex, pinned)
         if ownsPinnedSlot and uid==pinned then
             HealBot_Aura_CacheDebuffIcon(button,sIndex+1,spellID,aura.slot)
         elseif count<available and (spellID~=6788 or (not ownsPinnedSlot and not button.hbcaNativeDebuffs))
-            and HealBot_Aura_GetDebuffIconPreference(spellID,inCombat)~=false then
+            and HealBot_Aura_GetDebuffIconPreference(spellID,inCombat,true)~=false then
             count=count+1
             if not button.reserveWarnings then HealBot_Aura_CacheDebuffIcon(button,sIndex+offset+count,spellID,aura.slot) end
             if state and state.publicDispels and state.publicDispels[spellID] then
@@ -1279,10 +1285,31 @@ end
 
 local buffWatchName=""
 local PlayerBuffsList={}
+local hunterPetBuffNames={}
+
+local function HealBot_Aura_IsHunterPet(unit)
+    local owner="player"
+    if unit~="pet" then
+        local group,index=unit:match("^(%a+)pet(%d+)$")
+        if group~="party" and group~="raid" then return false end
+        owner=group..index
+    end
+    local _,class=UnitClass(owner)
+    return not HealBot_issecretvalue(class) and class=="HUNTER"
+end
+
 function HealBot_Aura_CheckGeneralBuff(button)
       --HealBot_setCall("HealBot_Aura_CheckGeneralBuff", button)
     -- An incomplete/protected scan is not evidence that a buff is missing.
     if HealBot_Util_isMidnight(true) or button.aura.buff.scanIncomplete then return end
+    -- Forever hunter pets cannot receive stat-increasing player buffs.
+    local skipPetStatBuffs=HEALBOT_FOREVER and #HealBot_BuffWatchList>0 and HealBot_Aura_IsHunterPet(button.unit)
+    if skipPetStatBuffs then
+        hunterPetBuffNames.divineSpirit=hunterPetBuffNames.divineSpirit or HealBot_WoWAPI_SpellName(HBC_DIVINE_SPIRIT)
+        hunterPetBuffNames.prayerOfSpirit=hunterPetBuffNames.prayerOfSpirit or HealBot_WoWAPI_SpellName(HBC_PRAYER_OF_SPIRIT)
+        hunterPetBuffNames.fortitude=hunterPetBuffNames.fortitude or HealBot_WoWAPI_SpellName(HBC_POWER_WORD_FORTITUDE)
+        hunterPetBuffNames.prayerOfFortitude=hunterPetBuffNames.prayerOfFortitude or HealBot_WoWAPI_SpellName(HEALBOT_POWER_WORD_FORTITUDE)
+    end
     PlayerBuffsList=button.aura.buff.recheck
     for bName,nexttime in pairs (PlayerBuffsList) do
         if not PlayerBuffs[bName] then
@@ -1299,7 +1326,10 @@ function HealBot_Aura_CheckGeneralBuff(button)
                 PlayerBuffs[buffWatchName]=true
             end
         end
-        if not PlayerBuffs[buffWatchName] and not HealBot_Aura_HasBuffTypes(buffWatchName, PlayerBuffTypes) then
+        local ineligible=skipPetStatBuffs and (buffWatchName==hunterPetBuffNames.divineSpirit or buffWatchName==hunterPetBuffNames.prayerOfSpirit
+            or buffWatchName==hunterPetBuffNames.fortitude or buffWatchName==hunterPetBuffNames.prayerOfFortitude)
+        if not ineligible
+            and not PlayerBuffs[buffWatchName] and not HealBot_Aura_HasBuffTypes(buffWatchName, PlayerBuffTypes) then
             buffSpellStart, buffSpellDur=HealBot_WoWAPI_SpellCooldown(buffWatchName)
             if HealBot_Buff_ItemIDs[buffWatchName] and (not buffSpellStart or not buffSpellDur) then
                 buffSpellStart, buffSpellDur=HealBot_Aura_GetItemCooldown(HealBot_Buff_ItemIDs[buffWatchName])

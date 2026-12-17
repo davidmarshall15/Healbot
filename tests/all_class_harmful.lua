@@ -50,6 +50,7 @@ local e=setmetatable({
 local code={}
 for _,name in ipairs({"AuraDataIsUsable","PostUpdateInitDebuffsCache","PostUpdateUnitDebuffsData","FilterUnitDebuffs","UpdateUnitDebuffsData",
     "CustomDebuffCasterMatches","CheckCurCustomDebuff","CheckCurDebuff","CustomDebuffDisabled","CheckUnitDebuff","setDebuffXRefUID","GetDebuffIconPreference",
+    "GetHiddenDebuffIcons",
     "CustomDebuffSetting","SortDebuffIconSet","SortDebuffIcons","UpdateUnitDebuffsV9","CheckUnitDebuffs","AutoUpdateCustomDebuff"}) do
     code[#code+1]=get("HealBot_Aura_"..name)
 end
@@ -77,6 +78,7 @@ local listed={app}
 local empty={}
 local applications=0
 local ids={}
+local boostedRest=1229451
 for line in io.lines("tests/harmful_ids.txt") do ids[#ids+1]=assert(tonumber(line)) end
 for c,class in ipairs(classes) do
     local classKey=class:sub(1,4)
@@ -103,7 +105,11 @@ for c,class in ipairs(classes) do
         local visible=run(a,listed,listed)
         assert(visible.id==id and visible.dispellable and visible.type==t and visible.priority==7 and visible.colbar==1)
         local index=({51,57,59})[set]
-        assert(paints[index]==id,"lost type-tracked artwork")
+        if id==boostedRest then
+            assert(not paints[index],"Boosted Rest should not show by default")
+        else
+            assert(paints[index]==id,"lost type-tracked artwork")
+        end
         assert(run(b,listed,listed).id==0,"matching spell bypassed target scope")
         e.HealBot_Config_Cures.AlwaysShowBoss=true
         app.isBossAura=true
@@ -116,13 +122,38 @@ for c,class in ipairs(classes) do
         restricted=true
         local custom=run(b,listed,empty)
         assert(custom.id==id and custom.type=="Custom" and custom.priority==3 and custom.colbar==2 and not custom.dispellable)
-        assert(paints[index]==id,"lost custom artwork")
+        if id==boostedRest then
+            assert(not paints[index],"custom tracking should respect the default icon setting")
+        else
+            assert(paints[index]==id,"lost custom artwork")
+        end
         e.HealBot_Globals.CustomDebuffs[id]=nil
         e.hbCustomDebuffPrio[id]=nil
         e.HealBot_Globals.CustomDebuffsShowBarCol[id]=nil
         applications=applications+5
     end
 end
+-- The per-state Show setting overrides the default without affecting other
+-- clients or requiring an existing user preference to migrate.
+app.spellId,app.name,app.dispelName,app.isBossAura=boostedRest,"Boosted Rest",nil,false
+app.duration,app.expirationTime=3600,3700
+e.HealBot_AuraDebuffCache[boostedRest]=nil
+e.HealBot_Aura_IconSet[boostedRest],e.HealBot_DebuffIconSet[boostedRest]=1,1
+restricted=false
+assert(e.HealBot_Aura_GetDebuffIconPreference(boostedRest,false)==nil)
+assert(e.HealBot_Aura_GetHiddenDebuffIcons(true)[boostedRest])
+assert(e.HealBot_Aura_GetHiddenDebuffIcons(false)[boostedRest])
+e.HealBot_Globals.DebuffIconVisibility[boostedRest]={combat=true}
+lock=false;run(a,listed,empty)
+assert(not next(paints))
+lock=true;run(a,listed,empty)
+assert(paints[51]==boostedRest and not e.HealBot_Aura_GetHiddenDebuffIcons(true)[boostedRest])
+e.HealBot_Globals.DebuffIconVisibility[boostedRest]=nil
+e.HEALBOT_FOREVER=false
+assert(not e.HealBot_Aura_GetHiddenDebuffIcons(true)[boostedRest])
+assert(e.HealBot_Aura_GetDebuffIconPreference(boostedRest,false,true)==nil)
+e.HEALBOT_FOREVER=true
+app.name,app.duration,app.expirationTime="Fixture",9,110
 -- Same spell/caster but different public instances, both in HARMFUL. Only one
 -- is in the dispellable filter. They must keep separate priority, type and tint.
 local id=12345

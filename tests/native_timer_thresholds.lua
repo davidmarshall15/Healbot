@@ -134,3 +134,43 @@ local off=d.button("party1")
 own=assert(d.row(off)).groups.hbcahot.icon
 assert(not own.boundText and own.cooldown.hideNumbers and own.count,"disabling duration affects only duration")
 print("PASS: native duration and warning thresholds, colors, font placement, one countdown, curve sharing, old and partial APIs, combat handoff")
+
+-- A heal can shorten the estimate without replacing the shield application.
+do
+    local duration=15
+    local d=fixture("PRIEST",4,function(env)
+        local create=env.CreateFrame
+        env.CreateFrame=function(kind,...)
+            local frame=create(kind,...)
+            if kind=="Cooldown" then
+                function frame:SetCooldown(start,length)
+                    self.start,self.duration=start,length
+                    self.updates=(self.updates or 0)+1
+                end
+            end
+            return frame
+        end
+        env.HealBot_Forever_GetShieldLockout=function() if duration then return 100,duration end end
+        env.HealBot_Aura_GetDebuffIconPreference=function() return true end
+        env.HealBot_Aura_GetTrackedDebuffIconSet=function() return 1 end
+        env.HealBot_WoWAPI_SpellTexture=function() return 1 end
+    end)
+    local button=d.button("party1")
+    local icon=assert(button.foreverShieldLockoutIcon)
+    d.combat(true)
+    assert(icon.shown and icon.cooldown.start==100 and icon.cooldown.duration==15 and icon.cooldown.updates==1)
+    duration=10
+    d.hook("HealBot_Aura_CheckUnitDebuffs",button)
+    assert(icon.shown and icon.cooldown.start==100 and icon.cooldown.duration==10 and icon.cooldown.updates==2,
+        "a shortened application did not refresh the displayed cooldown")
+    d.hook("HealBot_Aura_CheckUnitDebuffs",button)
+    assert(icon.cooldown.updates==2,"an unchanged estimate refreshed the cooldown")
+    button.aura={debuff={scanCombat=true,scanUnit=button.unit,publicShield=true}}
+    d.hook("HealBot_Aura_CheckUnitDebuffs",button)
+    assert(not icon.shown and icon.cooldown.updates==2,"the estimate replaced a readable aura")
+    button.aura.debuff.publicShield=false
+    duration=nil
+    d.hook("HealBot_Aura_CheckUnitDebuffs",button)
+    assert(not icon.shown,"an expired estimate stayed visible")
+end
+print("PASS: same-application Weakened Soul shortening refreshes only the estimated cooldown")

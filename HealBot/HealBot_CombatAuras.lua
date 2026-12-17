@@ -1768,9 +1768,9 @@ local function HBCA_RefreshShieldLockout(button)
         end
         icon.layout=layout
     end
-    if icon.start~=start then
+    if icon.start~=start or icon.duration~=duration then
         icon.cooldown:SetCooldown(start,duration)
-        icon.start=start
+        icon.start,icon.duration=start,duration
     end
     HBCA_SetShieldLockoutReserved(button,a,not not fixed)
     icon:Show()
