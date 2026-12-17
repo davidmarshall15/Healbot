@@ -22,6 +22,8 @@ local function RefreshTargetButtons(unit)
     for button in pairs(targetButtons[unit]) do
         if HealBot_Forever_RebindDebuffScan then HealBot_Forever_RebindDebuffScan(button) end
         HealBot_Forever_RefreshTarget(button)
+        -- Changing the occupant of an alias does not fire RAID_TARGET_UPDATE.
+        if HealBot_RaidTargetUpdate then HealBot_RaidTargetUpdate(button) end
     end
 end
 

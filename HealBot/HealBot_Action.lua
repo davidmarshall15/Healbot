@@ -6698,6 +6698,7 @@ function HealBot_Action_SetHealButton(unit,guid,frame,unitType,duplicate,role,pr
                         hButton.isgroupraid=false
                     end
                     hButton.reset=false
+                    HealBot_Aura_RemoveIcon(hButton,92)
                     hButton.unit=unit
                     erButton.unit=unit
                     HealBot_Aura_setUnitIcons(unit)
@@ -6786,7 +6787,7 @@ function HealBot_Action_UpdateTestButton(button)
         button.gref.icon[j]:SetAlpha(0)
     end
     button.gref.icon[91]:SetAlpha(0)
-    button.gref.icon[92]:SetAlpha(0)
+    HealBot_Aura_RemoveIcon(button,92)
     testBarsDat["cnt"]=testBarsDat["cnt"]+1
     if not testBarsDat["buffTexture"] then testBarsDat["buffTexture"]=HealBot_WoWAPI_SpellTexture(HEALBOT_RENEW) end
     if not testBarsDat["debuffTexture"] then testBarsDat["debuffTexture"]=HealBot_WoWAPI_SpellTexture(HEALBOT_SHADOW_WORD_PAIN) end

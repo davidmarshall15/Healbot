@@ -1,5 +1,22 @@
 # Forever compatibility regression tests
 
+`raid_markers.lua` checks the eight raid marks against the original pixels in
+all three icon sets, including filtered cells, marker removal, skin zoom and
+class/role placement. After changing the target icons, run
+`lua tools/pack_raid_markers.lua` from the repository root to rebuild the
+4×4 sheets. In Forever, cycle through all eight marks on yourself and another
+player, clear them and repeat with a filtered mark. Check that the entire icon
+changes and that the role remains visible.
+
+`equipped_extra_buff.lua` covers bag items and equipped items through modern and
+legacy APIs. `forbidden_aura_opacity.lua` verifies that forbidden native textures
+and rejected opacity writes do not interrupt updates to accessible icons.
+
+`native_icon_size.lua` compares native dimensions with the real ordinary skin
+sizing functions when legacy textures still have placeholder dimensions. It
+covers separate buff sets, debuff sizing, double rows, scale edits, raid reserves,
+manual overrides and deferred combat changes without allocating frames in combat.
+
 The target-event refresh and native-buff refresh suites count work performed by
 the real modules through mocked APIs. They cover dependency-filtered target
 events, unit-rebind cleanup, unchanged-policy reuse, combat setting changes,

@@ -16,7 +16,9 @@ e.hbv_Skins_GetIconBoolean=function(key,frame,set)
     if override[key] then return override[key][set] end
     return original(key,frame,set)
 end
-e.hbv_Skins_GetFrameVar=function(_,key,frame)
+e.hbv_Skins_GetFrameVar=function(section,key,frame)
+    if section=="HealBar" and key=="HEIGHT" then assert(frame==1); return d.skin.size+2 end
+    if section=="Frame" and key=="SCALE" then assert(frame==1); return 1 end
     assert(key=="HA" and frame==3)
     return .8
 end

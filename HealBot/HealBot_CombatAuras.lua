@@ -581,7 +581,16 @@ local function HBCA_SetRowIconOpacity(row,button)
     end
     if art.alpha==alpha then return end
     art.alpha=alpha
-    for texture in pairs(art.icons) do texture:SetAlpha(alpha) end
+    for texture in pairs(art.icons) do
+        -- Native aura children can become forbidden after binding/pooling.
+        -- Retire inaccessible art so one child cannot abort all aura updates.
+        local ok,updated=pcall(function()
+            if texture.IsForbidden and texture:IsForbidden() then return false end
+            texture:SetAlpha(alpha)
+            return true
+        end)
+        if not ok or not updated then art.icons[texture]=nil end
+    end
 end
 
 local function HBCA_CreateRowIconOpacity(row,button,side,set)
@@ -701,17 +710,32 @@ local function HBCA_SkinLayout(button, side, set, groupReserve)
         layout.numbers=type(hbv_Skins_GetIconTextBoolean)=="function" and
             hbv_Skins_GetIconTextBoolean(hot and "BUFFSDUR" or "DBSDUR", button.frame, set) or false
     end
-    if g and g.CombatAurasMatchSkinSize and icon and icon.GetWidth then
-        local size=icon:GetWidth()
-        if size and size>0 then layout.size=size end
+    if g and g.CombatAurasMatchSkinSize then
+        -- Ordinary textures can still have their old/placeholder dimensions
+        -- while a skin reset is queued. Native rows keep this snapshot through
+        -- combat, so derive their size from the same public settings used by
+        -- HealBot_Skins_UpdateBuffIcon/UpdateDebuffIcon instead.
+        if HEALBOT_FOREVER and type(hbv_Skins_GetFrameVar)=="function" then
+            local height=hbv_Skins_GetFrameVar("HealBar","HEIGHT",button.frame)
+            local scale=hbv_Skins_GetFrameVar("Frame","SCALE",button.frame)
+            local iconScale=hbv_Skins_GetIconVar(hot and "BSCALE" or "DSCALE",button.frame,set)
+            if type(height)=="number" and height>0 and type(scale)=="number" and scale>0
+                and type(iconScale)=="number" and iconScale>0 then
+                local size=math.ceil(height*scale)*iconScale-2
+                if hbv_Skins_GetIconBoolean(hot and "BUFFDOUBLE" or "DEBUFFDOUBLE",button.frame,set) then
+                    size=math.floor(size*0.485)
+                end
+                if size>0 then layout.size=size end
+            end
+        end
+        if not layout.size and icon and icon.GetWidth then
+            local size=icon:GetWidth()
+            if size and size>0 then layout.size=size end
+        end
     end
     if icon and icon.GetPoint then
         local p, relative, rp, x, y=icon:GetPoint(1)
         if p then
-            if g.CombatAurasMatchSkinSize then
-                local size=icon:GetWidth()
-                if size and size>0 then layout.size=size end
-            end
             layout.point=p
             layout.relative=relative or button
             layout.relativePoint=rp or p
@@ -2396,7 +2420,8 @@ if type(hooksecurefunc)=="function" then
                 end
                 return
             end
-            if key~="MAXBICONS" and key~="MAXDICONS" then return end
+            if key~="MAXBICONS" and key~="MAXDICONS" and key~="BSCALE" and key~="DSCALE"
+                and key~="BUFFDOUBLE" and key~="DEBUFFDOUBLE" then return end
             refreshFrame(frame)
         end)
         hooksecurefunc("HealBot_Aura_ConfigClassHoT", function()

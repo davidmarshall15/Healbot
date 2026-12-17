@@ -627,44 +627,28 @@ function HealBot_Update_RaidTarget()
         HealBot_Options_framesChanged(true, true)
     else
         for _,xButton in pairs(HealBot_Unit_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for _,xButton in pairs(HealBot_Private_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for _,xButton in pairs(HealBot_Extra_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for _,xButton in pairs(HealBot_Enemy_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for xUnit,xButton in pairs(HealBot_UnitTarget_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for xUnit,xButton in pairs(HealBot_PrivateTarget_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for _,xButton in pairs(HealBot_Pet_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
         for _,xButton in pairs(HealBot_Vehicle_Button) do
-            if xButton.icon.extra.targeticon>0 then
-                HealBot_Aura_RaidTargetUpdate(xButton,0)
-            end
+            HealBot_Aura_RaidTargetUpdate(xButton,0)
         end
     end
 end

@@ -412,6 +412,38 @@ function HealBot_Skins_UpdateDebuffIcon(b, first, set, last)
 end
 
 local tmpHeightOffset=0
+local function PositionRaidTarget(button)
+    local frame=button.frame
+    local onBar=hbv_Skins_GetFrameVar("Icons","TARGETONBAR",frame)
+    local anchor=hbv_Skins_GetFrameVar("Icons","TARGETANCHOR",frame)
+    local xOffset=hbv_Skins_GetFrameVar("Icons","TARGETHOFFSET",frame)
+    local yOffset=hbv_Skins_GetFrameVar("Icons","TARGETVOFFSET",frame)
+    local size=bheight*hbv_Skins_GetFrameVar("Icons","TARGETSCALE",frame)-2
+    -- Both extras default to the left edge. Keep explicit marker placements
+    -- and avoid drawing the default marker over an existing class/role icon.
+    if HEALBOT_FOREVER and onBar==1 and anchor==1 and xOffset==0 and yOffset==0
+        and hbv_Skins_GetFrameBoolean("Icons","SHOWCLASS",frame)
+        and hbv_Skins_GetFrameVar("Icons","CLASSONBAR",frame)==1
+        and hbv_Skins_GetFrameVar("Icons","CLASSANCHOR",frame)==1 then
+        local classX=ceil(hbv_Skins_GetFrameVar("Icons","CLASSHOFFSET",frame)*frameScale)
+        local classY=ceil(hbv_Skins_GetFrameVar("Icons","CLASSVOFFSET",frame)*frameScale)
+        local classSize=bheight*hbv_Skins_GetFrameVar("Icons","CLASSSCALE",frame)-2
+        if classX<size and classX+classSize>0 and math.abs(classY)<(size+classSize)/2 then
+            anchor=2
+        end
+    end
+    HealBot_Skins_setIconAnchors(onBar,anchor,true)
+    local target=button.gref.icon[92]
+    target:ClearAllPoints()
+    target:SetPoint(iAnchors["ICON"],button,iAnchors["BUTTON"],ceil(xOffset*frameScale),ceil(yOffset*frameScale))
+    target:SetSize(size,size)
+    local zoom=hbv_Skins_GetFrameVar("Icons","TARGETZOOM",frame) or 0
+    target:SetTexCoord(zoom,1-zoom,zoom,1-zoom)
+    if HEALBOT_MIDNIGHT and hbv_Skins_GetFrameBoolean("RaidIcon","SHOW",frame) then
+        HealBot_Aura_PrepareRaidTarget(button,zoom)
+    end
+end
+
 function HealBot_Skins_ResetSkin(barType,button,numcols)
       --HealBot_setCall("HealBot_Skins_Check", button)
     if button and button.frame then
@@ -1018,16 +1050,7 @@ function HealBot_Skins_ResetSkin(barType,button,numcols)
             iZoom=hbv_Skins_GetFrameVar("Icons", "CLASSZOOM", b.frame) or 0
             b.gref.icon[91]:SetTexCoord(iZoom,1-iZoom,iZoom,1-iZoom)
             -- Raid Target 92
-            HealBot_Skins_setIconAnchors(hbv_Skins_GetFrameVar("Icons", "TARGETONBAR", b.frame),
-                                         hbv_Skins_GetFrameVar("Icons", "TARGETANCHOR", b.frame), true)
-            b.gref.icon[92]:ClearAllPoints()
-            b.gref.icon[92]:SetPoint(iAnchors["ICON"],b,iAnchors["BUTTON"],
-                                     ceil(hbv_Skins_GetFrameVar("Icons", "TARGETHOFFSET", b.frame)*frameScale),
-                                     ceil(hbv_Skins_GetFrameVar("Icons", "TARGETVOFFSET", b.frame)*frameScale))
-            b.gref.icon[92]:SetHeight((bheight*hbv_Skins_GetFrameVar("Icons", "TARGETSCALE", b.frame))-2)
-            b.gref.icon[92]:SetWidth((bheight*hbv_Skins_GetFrameVar("Icons", "TARGETSCALE", b.frame))-2)
-            iZoom=hbv_Skins_GetFrameVar("Icons", "TARGETZOOM", b.frame)
-            b.gref.icon[92]:SetTexCoord(iZoom,1-iZoom,iZoom,1-iZoom)
+            PositionRaidTarget(b)
             -- Ready Check 93
             HealBot_Skins_setIconAnchors(hbv_Skins_GetFrameVar("Icons", "RCONBAR", b.frame),
                                          hbv_Skins_GetFrameVar("Icons", "RCANCHOR", b.frame), true)

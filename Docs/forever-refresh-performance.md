@@ -64,6 +64,28 @@ buffs and Also in combat retain their existing behavior. Public configuration
 and spell-cache scanning still occurs when preparing a policy; this change
 does not add a global configuration cache or remove the prepared groups.
 
+## Prediction geometry during raid updates
+
+Incoming-heal and absorb updates also reapplied each native prediction bar's
+anchors, size, orientation, reverse fill and frame level on every update. These
+setters ran even when only the health/heal/absorb amounts had changed.
+
+The prediction renderer now reuses successfully applied geometry while those
+properties and the anchor texture remain unchanged. Native texture anchors
+continue to follow the health and incoming-heal fills. Amounts, maximum health,
+colours, opacity, visibility and auxiliary bars still update on every call.
+Resizing, orientation/reverse-fill changes, texture replacement, frame-level
+changes and toggling incoming heals all reapply geometry. Protected dimensions
+bypass reuse; the incomplete-renderer fallback and the full renderer use the
+same positioning helper and geometry record, so switching between them cannot
+leave the cached layout out of sync with the bar.
+
+`tests/prediction.lua` exercises 40 mock buttons through 20 waves of changing
+protected heal/absorb amounts. After the initial 80 layouts, the workload now
+performs zero additional anchor rebuilds instead of 1,600. The test also checks
+layout changes and fallback recovery. This is an operation count, not measured
+frame time or confirmation of the cause of intermittent raid stalls.
+
 ## Validation and in-game follow-up
 
 `tests/target_event_refresh.lua` and `tests/native_buff_refresh.lua` execute the
@@ -89,6 +111,9 @@ native aura options on 26.11.27 and this branch:
    joining a group in combat.
 5. Check that native helpful icons hand back to the legacy renderer outside
    combat and that no new protected-action or Lua errors appear.
+6. During raid healing and shielding, compare intermittent frame-time spikes.
+   Outside combat, resize bars and change orientation/reverse fill, then repeat.
+   Toggle incoming-heal visibility and verify shields follow the correct fill.
 
 No live frame-time measurements accompany this change. If stalls remain,
 profile the other refresh and setup paths rather than treating these mock
