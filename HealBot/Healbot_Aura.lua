@@ -1383,7 +1383,19 @@ end
 
 local buffWatchName=""
 local PlayerBuffsList={}
-local hunterPetBuffNames={}
+local hunterPetBuffNames={byKey={},byName={}}
+
+function hunterPetBuffNames.add(key, spellId)
+    if not spellId then return end
+    local name=hunterPetBuffNames.byKey[key]
+    if not name then
+        name=HealBot_WoWAPI_SpellName(spellId)
+        if name then
+            hunterPetBuffNames.byKey[key]=name
+            hunterPetBuffNames.byName[name]=true
+        end
+    end
+end
 
 local function HealBot_Aura_IsHunterPet(unit)
     local owner="player"
@@ -1403,10 +1415,16 @@ function HealBot_Aura_CheckGeneralBuff(button)
     -- Forever hunter pets cannot receive stat-increasing player buffs.
     local skipPetStatBuffs=HEALBOT_FOREVER and #HealBot_BuffWatchList>0 and HealBot_Aura_IsHunterPet(button.unit)
     if skipPetStatBuffs then
-        hunterPetBuffNames.divineSpirit=hunterPetBuffNames.divineSpirit or HealBot_WoWAPI_SpellName(HBC_DIVINE_SPIRIT)
-        hunterPetBuffNames.prayerOfSpirit=hunterPetBuffNames.prayerOfSpirit or HealBot_WoWAPI_SpellName(HBC_PRAYER_OF_SPIRIT)
-        hunterPetBuffNames.fortitude=hunterPetBuffNames.fortitude or HealBot_WoWAPI_SpellName(HBC_POWER_WORD_FORTITUDE)
-        hunterPetBuffNames.prayerOfFortitude=hunterPetBuffNames.prayerOfFortitude or HealBot_WoWAPI_SpellName(HEALBOT_POWER_WORD_FORTITUDE)
+        hunterPetBuffNames.add("divineSpirit", HBC_DIVINE_SPIRIT)
+        hunterPetBuffNames.add("prayerOfSpirit", HBC_PRAYER_OF_SPIRIT)
+        hunterPetBuffNames.add("fortitude", HBC_POWER_WORD_FORTITUDE)
+        hunterPetBuffNames.add("prayerOfFortitude", HEALBOT_POWER_WORD_FORTITUDE)
+        hunterPetBuffNames.add("markOfTheWild", HEALBOT_MARK_OF_THE_WILD)
+        hunterPetBuffNames.add("giftOfTheWild", HBC_GIFT_OF_THE_WILD)
+        hunterPetBuffNames.add("arcaneIntellect", HEALBOT_ARCANE_BRILLIANCE)
+        hunterPetBuffNames.add("arcaneBrilliance", HBC_ARCANE_BRILLIANCE)
+        hunterPetBuffNames.add("blessingOfKings", HBC_BLESSING_OF_KINGS)
+        hunterPetBuffNames.add("greaterBlessingOfKings", HBC_GREATER_BLESSING_OF_KINGS)
     end
     PlayerBuffsList=button.aura.buff.recheck
     for bName,nexttime in pairs (PlayerBuffsList) do
@@ -1424,8 +1442,7 @@ function HealBot_Aura_CheckGeneralBuff(button)
                 PlayerBuffs[buffWatchName]=true
             end
         end
-        local ineligible=skipPetStatBuffs and (buffWatchName==hunterPetBuffNames.divineSpirit or buffWatchName==hunterPetBuffNames.prayerOfSpirit
-            or buffWatchName==hunterPetBuffNames.fortitude or buffWatchName==hunterPetBuffNames.prayerOfFortitude)
+        local ineligible=skipPetStatBuffs and hunterPetBuffNames.byName[buffWatchName]
         if not ineligible
             and not PlayerBuffs[buffWatchName] and not HealBot_Aura_HasBuffTypes(buffWatchName, PlayerBuffTypes) then
             buffSpellStart, buffSpellDur=HealBot_WoWAPI_SpellCooldown(buffWatchName)
