@@ -6491,7 +6491,7 @@ function HealBot_Options_IgnoreDebuffsDurationSecs_OnValueChanged(self)
     elseif HealBot_Config_Cures.IgnoreFastDurDebuffsSecs~=v then
         HealBot_Config_Cures.IgnoreFastDurDebuffsSecs=v;
         local g=_G[self:GetName()]
-        HealBot_Options_SetText(g, self.text .. ": " .. (v/2) .." Seconds")
+        HealBot_Options_SetText(g, self.text .. ": " .. (v/2) .." "..HEALBOT_WORDS_SEC)
         HealBot_Options_IgnoreDebuffsDuration_setAura()
     end
 end
@@ -27193,12 +27193,21 @@ end
 function HealBot_Options_WarnOnSelfCast(wId)
       --HealBot_setCall("HealBot_Options_WarnOnSelfCast")
     if hb_lVars["SpellsTabOpenWarnId"] == wId then
+        local isZhCN=GetLocale()=="zhCN"
         if GetModifiedClick("SELFCAST")~="NONE" then
-            healbotSelfCastWarning:SetText("WARNING: Self Cast Key is set to modifier "..GetModifiedClick("SELFCAST").." in your UI settings")
+            if isZhCN then
+                healbotSelfCastWarning:SetText("警告：系统“自我施法键”设为 "..GetModifiedClick("SELFCAST"))
+            else
+                healbotSelfCastWarning:SetText("WARNING: Self Cast Key is set to modifier "..GetModifiedClick("SELFCAST").." in your UI settings")
+            end
         else
             local autoSelfCast=C_CVar.GetCVar("autoSelfCast")
             if autoSelfCast and tonumber(autoSelfCast) == 1 then
-                healbotSelfCastWarning:SetText("WARNING: Auto Self Cast is turned on in your UI settings")
+                if isZhCN then
+                    healbotSelfCastWarning:SetText("警告：系统已开启“自动自我施法”")
+                else
+                    healbotSelfCastWarning:SetText("WARNING: Auto Self Cast is turned on in your UI settings")
+                end
             else
                 healbotSelfCastWarning:SetText("")
             end
@@ -29634,7 +29643,7 @@ function HealBot_Options_DebuffsGeneralTab(tab)
         HealBot_Options_SetText(HealBot_Options_IgnoreDebuffsDuration,HEALBOT_OPTIONS_IGNOREDEBUFFDURATION)
         HealBot_Options_sliderlabels_Init(HealBot_Options_IgnoreDebuffsDurationSecs,HEALBOT_OPTIONS_HOTTEXTDURATION,1,5,1,1,"0.5","2.5")
         HealBot_Options_IgnoreDebuffsDurationSecs:SetValue(HealBot_Config_Cures.IgnoreFastDurDebuffsSecs)
-        HealBot_Options_SetText(HealBot_Options_IgnoreDebuffsDurationSecs,HEALBOT_OPTIONS_HOTTEXTDURATION .. ": " .. (HealBot_Config_Cures.IgnoreFastDurDebuffsSecs/2) .." Seconds")
+        HealBot_Options_SetText(HealBot_Options_IgnoreDebuffsDurationSecs,HEALBOT_OPTIONS_HOTTEXTDURATION .. ": " .. (HealBot_Config_Cures.IgnoreFastDurDebuffsSecs/2) .." "..HEALBOT_WORDS_SEC)
         HealBot_Options_IgnoreDebuffsCoolDown:SetChecked(HealBot_Config_Cures.IgnoreOnCooldownDebuffs)
         HealBot_Options_SetText(HealBot_Options_IgnoreDebuffsCoolDown,HEALBOT_OPTIONS_IGNOREDEBUFFCOOLDOWN)
         HealBot_Options_IgnoreDebuffsFriend:SetChecked(HealBot_Config_Cures.IgnoreFriendDebuffs)
@@ -29668,8 +29677,8 @@ function HealBot_Options_DebuffsGeneralTab(tab)
     end
 end
 
-local debuffIconOptionsGerman=GetLocale()=="deDE"
-local debuffIconOptions=debuffIconOptionsGerman and {
+local debuffIconOptionsLocale=GetLocale()
+local debuffIconOptions=debuffIconOptionsLocale=="deDE" and {
     combat="Symbol im Kampf",
     outOfCombat="Symbol außerhalb des Kampfes",
     default="Standard",
@@ -29681,6 +29690,18 @@ local debuffIconOptions=debuffIconOptionsGerman and {
     native="Geschwächte Seele im Kampf (nativ)",
     position={name="Über dem Namen",debuff="Bei den Debuffs"},
     nativeHelp="Zeigt im Kampf und auf Schlachtfeldern ein Symbol für Geschwächte Seele an. Wenn WoW die Zauber-ID verbirgt, können auch ähnliche Debuffs erscheinen. Für die Balkenfarbe kann HealBot in diesem Fall das Ziel und die Sperrzeit deines eigenen erfolgreichen Schildzaubers verwenden.",
+} or debuffIconOptionsLocale=="zhCN" and {
+    combat="战斗中图标",
+    outOfCombat="脱战时图标",
+    default="默认",
+    show="显示",
+    hide="隐藏",
+    selectDebuff="请选择一个带法术 ID 的自定义减益。",
+    help="“默认”沿用现有设置。此选项仅影响小图标显示。",
+    combatHelp="对于受保护的减益，由魔兽客户端决定战斗中哪些图标可以单独过滤。",
+    native="原生虚弱灵魂指示器",
+    position={name="名字上方",debuff="减益图标旁"},
+    nativeHelp="在战斗中与战场内显示“虚弱灵魂”图标。当魔兽客户端隐藏法术 ID 时，相似减益也可能显示图标。HealBot 仍可使用你自身成功施放护盾的目标与锁定时间来渲染状态条颜色。",
 } or {
     combat="Icon in combat",
     outOfCombat="Icon out of combat",
