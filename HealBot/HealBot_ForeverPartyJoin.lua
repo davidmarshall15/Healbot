@@ -852,7 +852,7 @@ end
 events:SetScript("OnEvent",function(_,event)
     if event=="PLAYER_LOGIN" and HealBot_Options_ForeverPartyJoin then
         local checkbox=HealBot_Options_ForeverPartyJoin
-        HealBot_Options_SetText(checkbox,"Show new party and raid members during combat")
+        HealBot_Options_SetText(checkbox,HEALBOT_OPTIONS_FOREVER_PARTYJOIN or "Show new party and raid members during combat")
         local labelWidth=checkbox.Text:GetStringWidth()
         checkbox:SetPoint("TOP",checkbox:GetParent(),"TOP",-labelWidth/2,-267)
         checkbox:SetChecked(HealBot_Globals.ForeverPartyJoin~=false)
