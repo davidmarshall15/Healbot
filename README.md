@@ -25,6 +25,11 @@ Role icons on HealBot frames
   - Role icons use the same slot as class icons. Turning off Show role returns to the class icon; turning off Show Class hides the slot.
   - On Forever, if the default left raid marker overlaps the class or role icon, HealBot displays the marker on the right. To place it yourself, change its anchor or offsets under Skins > Frames > Icons > Extras > Raid Target.
 
+Players leaving during combat on Forever
+---------------------------------------
+  - When someone leaves during combat, the game renumbers the remaining members. Bars now follow the new order, so the name, class, role and click target stay together. The emptied bar fades until combat ends.
+  - Bars cannot move during combat, so a gap can remain until the layout is rebuilt afterwards.
+
 Debuffs after combat on Forever
 -------------------------------
   - Native debuff icons and configured bar colours remain active outside combat, including DoTs left over from a fight. The client updates them when auras expire or are removed.
