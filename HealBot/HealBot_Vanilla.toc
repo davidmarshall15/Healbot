@@ -67,3 +67,4 @@ HealBot_ForeverPrediction.lua
 HealBot_GCD.lua
 HealBot_ForeverPeriodic.lua
 HealBot_ForeverPartyJoin.lua
+HealBot_ForeverRoster.lua
