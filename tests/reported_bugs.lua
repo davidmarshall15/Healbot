@@ -165,6 +165,47 @@ do
     eq(scan("raidpet3"),false,"Prayer of Fortitude is skipped on a hunter raid pet")
     e.HealBot_Aura_SetBuffWatch("Thorns")
     eq(scan("raidpet3"),"Thorns","skipping Prayer of Fortitude preserves other buff warnings")
+    e.HealBot_Aura_ClearBuffWatch()
+
+    local motw,gotw="Mark of the Wild","Gift of the Wild"
+    local intellect,brilliance="Arcane Intellect","Arcane Brilliance"
+    local kings,greaterKings="Blessing of Kings","Greater Blessing of Kings"
+    names[1126],names[21849]=motw,gotw
+    names[1459],names[23028]=intellect,brilliance
+    names[20217],names[25898]=kings,greaterKings
+    e.HEALBOT_MARK_OF_THE_WILD,e.HBC_GIFT_OF_THE_WILD=1126,21849
+    e.HEALBOT_ARCANE_BRILLIANCE,e.HBC_ARCANE_BRILLIANCE=1459,23028
+    e.HBC_BLESSING_OF_KINGS,e.HBC_GREATER_BLESSING_OF_KINGS=20217,25898
+
+    e.HealBot_Aura_SetBuffWatch(motw)
+    eq(scan("partypet1"),false,"Mark of the Wild is skipped on a hunter party pet")
+    eq(scan("raidpet3"),false,"Mark of the Wild is skipped on a hunter raid pet")
+    eq(scan("party1"),motw,"hunter player still gets a missing Mark of the Wild warning")
+    eq(scan("partypet2"),motw,"warlock pet still gets a missing Mark of the Wild warning")
+    e.HealBot_Aura_SetBuffWatch("Thorns")
+    eq(scan("partypet1"),"Thorns","skipping Mark of the Wild preserves Thorns warnings on hunter pets")
+    e.HealBot_Aura_ClearBuffWatch()
+
+    e.HealBot_Aura_SetBuffWatch(gotw)
+    eq(scan("partypet1"),false,"Gift of the Wild is skipped on a hunter party pet")
+    e.HealBot_Aura_ClearBuffWatch()
+
+    e.HealBot_Aura_SetBuffWatch(intellect)
+    e.HealBot_Aura_SetBuffWatch(brilliance)
+    eq(scan("partypet1"),false,"Arcane Intellect and Brilliance are skipped on a hunter party pet")
+    e.HealBot_Aura_ClearBuffWatch()
+
+    e.HealBot_Aura_SetBuffWatch(kings)
+    e.HealBot_Aura_SetBuffWatch(greaterKings)
+    eq(scan("partypet1"),false,"Blessing of Kings and Greater Blessing of Kings are skipped on a hunter party pet")
+    e.HealBot_Aura_ClearBuffWatch()
+
+    e.HEALBOT_FOREVER=false
+    e.HealBot_Aura_SetBuffWatch(motw)
+    eq(scan("partypet1"),motw,"other game versions retain their existing Mark of the Wild policy")
+    e.HEALBOT_FOREVER=true
+    e.HealBot_Aura_ClearBuffWatch()
+    e.HealBot_Aura_SetBuffWatch(prayerOfFortitude)
     e.HEALBOT_FOREVER=false
     eq(scan("partypet1"),prayerOfFortitude,"other game versions retain their existing policy")
 end
