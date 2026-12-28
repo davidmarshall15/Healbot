@@ -868,6 +868,12 @@ function HealBot_Panel_UnitRole(unit, isPlayer)
     return role
 end
 
+-- The token has a new occupant: ask the client for its role on the next read.
+function HealBot_Panel_ForgetUnitRole(unit)
+      --HealBot_setCall("HealBot_Panel_ForgetUnitRole", nil, nil, unit)
+    hbPanel_dataRoles[unit]=HEALBOT_WORDS_UNKNOWN
+end
+
 function HealBot_Panel_UnitRoleDefault(unit)
       --HealBot_setCall("HealBot_Panel_UnitRoleDefault")
     if hbPanel_dataRoles[unit] and (hbPanel_dataRoles[unit] == "TANK" or hbPanel_dataRoles[unit] == "HEALER") then
