@@ -570,13 +570,20 @@ local function HBCA_SetRowIconOpacity(row,button)
     if not art then return end
     local status=button.status
     local alpha=button.hbcaArrivalAlpha
+    local alphapass=alpha
     if status then alpha=status.alpha end
-    if type(alpha)~="number" or HealBot_issecretvalue(alpha) then return end
     if hbv_Skins_GetIconBoolean(art.key,button.frame,art.set) then
         if status and button.framecol then
             alpha=HealBot_Action_BarColourAlpha(button,hbv_Skins_GetFrameVar("BarCol","HA",button.framecol),1)
         else
             alpha=button.hbcaArrivalEnabledAlpha or alpha
+        end
+    end
+    if type(alpha)~="number" or HealBot_issecretvalue(alpha) then 
+        if type(alphapass)~="number" or HealBot_issecretvalue(alphapass) then
+            return 
+        else
+            alpha=alphapass
         end
     end
     if art.alpha==alpha then return end
