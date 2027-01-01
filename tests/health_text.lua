@@ -131,4 +131,101 @@ eq(short(-1234,3),"-1K","negative honours selected precision")
 eq(short(-1234,2,4),"-1K","negative on narrow bars")
 eq(short(-999,2),-999,"small negatives stay whole")
 eq(short(-45000,1),-45000,"negative with abbreviation disabled")
+
+-- Update the actual health font independently of the name and status text.
+do
+    local colour=assert(source:match("(local function HealBot_Text_UpdateHealthColour%b().-\nend)"))
+    local visibility=source:match("(local hbHealthVisibilityCurve.-)\nlocal testNameTxt") or ""
+    local update=assert(source:match("(function HealBot_Text_UpdateText%b().-\nend)"))
+    local preview=assert(source:match("(function HealBot_Text_UpdateTestText%b().-\nend)"))
+    local flags={HLTHONBAR=true,HLTHMAXHIDE=true}
+    local healthFont={
+        alpha=1,
+        SetAlpha=function(self,value) self.alpha=value end,
+        SetTextColor=function(self,_,_,_,alpha) self.alpha=alpha end,
+        SetText=function(self,value) self.value=value end,
+    }
+    local button={unit="party1",framecol=1,health={current=1000,max=1000},
+        status={current=1,enabled=true}, range={current=1},
+        text={healthcomplete="1K"},gref={txt={text2=healthFont,text={SetAlpha=forbidden}}}}
+    local curveCount=0
+    local env=setmetatable({
+        HealBot_Util_isMidnight=function() return true end,
+        HealBot_issecretvalue=function(value) return hidden[value]~=nil end,
+        hbv_Skins_GetFrameBoolean=function(_,key) return flags[key] end,
+        hbv_Skins_GetFrameVar=function(_,key) return key=="HCA" and 0.95 or 1 end,
+        HealBot_Unit_Status={DEAD=5,DC=6},
+        HealBot_Action_BarColourAlpha=function(_,alpha) return alpha end,
+        HealBot_Text_TextHealthColours=function() return 1,1,1 end,
+        HealBot_Text_DeadColours=function() return 1,1,1 end,
+        HEALBOT_DEAD_LABEL="Dead",
+        hbTagsInUse={{}},
+        Enum={LuaCurveType={Step=1}},
+        C_CurveUtil={CreateCurve=function()
+            curveCount=curveCount+1
+            return {SetType=function(self,kind) self.kind=kind end,
+                AddPoint=function(self,at,value) self[at]=value end}
+        end},
+        UnitHealthPercent=function(unit,predicted,curve)
+            assert(unit==button.unit and predicted==false,"use actual health for the current unit")
+            assert(curve.kind==1 and curve[0]==0.95 and curve[1]==0,"hide only at full health")
+            return secret(raw(button.health.current)==raw(button.health.max) and curve[1] or curve[0])
+        end,
+    },{__index=_G})
+    setfenv(assert(loadstring(colour.."\n"..visibility.."\n"..update.."\nlocal testNameTxt\n"..preview)),env)()
+    local function refresh()
+        button.text.healthupdate=true
+        env.HealBot_Text_UpdateText(button)
+    end
+    refresh()
+    eq(healthFont.alpha,0,"full public health hides")
+    button.health.current=999
+    refresh()
+    eq(healthFont.alpha,0.95,"one point below full still shows at skin opacity")
+    button.health.current,button.health.max=secret(1000),secret(1000)
+    refresh()
+    eq(healthFont.alpha,0,"full protected health hides")
+    eq(hidden[healthFont.alpha]~=nil,true,"protected opacity reaches the native setter")
+    button.health.current=secret(999)
+    refresh()
+    eq(healthFont.alpha,0.95,"protected damage restores the skin opacity")
+    eq(curveCount,1,"reuse the native curve across updates")
+    button.health.current=secret(1000)
+    refresh()
+    flags.HLTHMAXHIDE=false
+    refresh()
+    eq(healthFont.alpha,0.95,"unchecking the option restores the skin opacity")
+    flags.HLTHMAXHIDE=true
+    refresh()
+    flags.HLTHONBAR=false
+    refresh()
+    eq(healthFont.alpha,0.95,"disabling health masking restores the skin opacity")
+    flags.HLTHONBAR=true
+    refresh()
+    button.health.current,button.status.current,button.status.isdead=0,5,true
+    flags.TAGSTATEONLYTIP=true
+    refresh()
+    eq(healthFont.alpha,0.7,"status labels use their own opacity after full health")
+    eq(healthFont.value,"Dead","existing death text is retained")
+    button.health.current,button.status.current=secret(1000),1
+    env.UnitHealthPercent=nil
+    refresh()
+    eq(healthFont.alpha,0.95,"retain readable text if the native alpha API is unavailable")
+
+    -- Test bars are drawn at full health.
+    local function previewText(self,value) self.value=value end
+    button.framecol=10
+    button.gref.txt.text.SetText=previewText
+    button.gref.txt.text3={SetText=previewText}
+    button.gref.txt.text4={SetText=previewText}
+    flags.NAMEONBAR=true
+    env.HealBot_Text_UpdateTestText(button)
+    eq(healthFont.value,"","hide the full-health sample in independent placement")
+    env.hbv_Skins_GetFrameVar=function(_,key) return key=="HLTHTXTANCHOR" and 4 or 1 end
+    env.HealBot_Text_UpdateTestText(button)
+    eq(button.gref.txt.text.value,button.unit,"hide the full-health sample beside the name")
+    flags.HLTHMAXHIDE=false
+    env.HealBot_Text_UpdateTestText(button)
+    eq(button.gref.txt.text.value,button.unit.." 10K","restore the combined preview after unchecking")
+end
 print("PASS: "..passed.." health text assertions (mock secret propagation)")

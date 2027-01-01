@@ -1493,14 +1493,40 @@ local function HealBot_Text_UpdateNameColour(button)
     button.gref.txt["text"]:SetTextColor(button.text.nr, button.text.ng, button.text.nb, button.text.na)
 end
 
-local function HealBot_Text_UpdateHealthColour(button)
+local function HealBot_Text_UpdateHealthColour(button, alpha)
       --HealBot_setCall("HealBot_Text_UpdateHealthColour", button)
-    button.gref.txt["text2"]:SetTextColor(button.text.hr, button.text.hg, button.text.hb, button.text.ha)
+    button.gref.txt["text2"]:SetTextColor(button.text.hr, button.text.hg, button.text.hb, alpha)
 end
 
 function HealBot_Text_UpdateAggroColour(button)
       --HealBot_setCall("HealBot_Text_UpdateAggroColour", button)
     button.gref.txt["text4"]:SetTextColor(button.text.ar, button.text.ag, button.text.ab, button.text.aa)
+end
+
+local hbHealthVisibilityCurves={}
+local function HealBot_Text_HealthAlpha(button)
+    local alpha=button.text.ha
+    if not HealBot_Util_isMidnight(false) or button.status.current>=HealBot_Unit_Status["DEAD"]
+        or not hbv_Skins_GetFrameBoolean("BarText", "HLTHONBAR", button.framecol)
+        or not hbv_Skins_GetFrameBoolean("BarText", "HLTHMAXHIDE", button.framecol) then return alpha end
+
+    local current,maximum=button.health.current,button.health.max
+    if not HealBot_issecretvalue(current) and not HealBot_issecretvalue(maximum) then
+        return current==maximum and 0 or alpha
+    end
+    if not (button.unit and UnitHealthPercent and C_CurveUtil and C_CurveUtil.CreateCurve
+            and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Step) then return alpha end
+
+    -- Let the client mask full health while preserving the skin's text opacity.
+    local curve=hbHealthVisibilityCurves[alpha]
+    if not curve then
+        curve=C_CurveUtil.CreateCurve()
+        curve:SetType(Enum.LuaCurveType.Step)
+        curve:AddPoint(0,alpha)
+        curve:AddPoint(1,0)
+        hbHealthVisibilityCurves[alpha]=curve
+    end
+    return UnitHealthPercent(button.unit,false,curve)
 end
 
 local testNameTxt,vpR,vpG,vpB="",0,0,0
@@ -1579,7 +1605,7 @@ function HealBot_Text_UpdateText(button)
                 button.text.ha=HealBot_Action_BarColourAlpha(button, hbv_Skins_GetFrameVar("BarTextCol", "HCDA", button.framecol), 1)
             end
             button.text.hr, button.text.hg, button.text.hb=HealBot_Text_TextHealthColours(button)
-            HealBot_Text_UpdateHealthColour(button)
+            HealBot_Text_UpdateHealthColour(button, HealBot_Text_HealthAlpha(button))
             button.gref.txt["text2"]:SetText(button.text.healthcomplete)
         elseif hbv_Skins_GetFrameBoolean("BarText", "TAGSTATEONLYTIP", button.framecol) then
             if button.status.isdead then
@@ -1589,7 +1615,7 @@ function HealBot_Text_UpdateText(button)
                     button.text.hr, button.text.hg, button.text.hb=HealBot_Text_DeadColours(button)
                 --end
                 button.text.ha=HealBot_Action_BarColourAlpha(button, 0.7, 1)
-                HealBot_Text_UpdateHealthColour(button)
+                HealBot_Text_UpdateHealthColour(button, button.text.ha)
                 if button.status.isspirit then
                     button.gref.txt["text2"]:SetText(HEALBOT_DEAD_SPIRIT)
                 elseif hbTagsInUse[button.framecol]["DEAD"] then
@@ -1600,7 +1626,7 @@ function HealBot_Text_UpdateText(button)
             elseif not hbv_Skins_GetFrameBoolean("BarText", "NAMEONBAR", button.framecol) then
                 button.text.hr, button.text.hg, button.text.hb=0.5, 0.5, 0.5
                 button.text.ha=HealBot_Action_BarColourAlpha(button, 0.7, 1)
-                HealBot_Text_UpdateHealthColour(button)
+                HealBot_Text_UpdateHealthColour(button, button.text.ha)
                 if button.status.current == HealBot_Unit_Status["DC"] then
                     if hbTagsInUse[button.framecol]["DC"] then
                         button.gref.txt["text2"]:SetText(hbv_Skins_GetFrameVar("BarText", "TAGDC", button.framecol))
@@ -1617,11 +1643,13 @@ function HealBot_Text_UpdateText(button)
                     button.gref.txt["text2"]:SetText("0")
                 end
             elseif button.status.current<HealBot_Unit_Status["DC"] then
+                HealBot_Text_UpdateHealthColour(button, button.text.ha)
                 button.gref.txt["text2"]:SetText("0")
             else
                 button.gref.txt["text2"]:SetText("")
             end
         elseif button.status.current<HealBot_Unit_Status["DC"] then
+            HealBot_Text_UpdateHealthColour(button, button.text.ha)
             button.gref.txt["text2"]:SetText("0")
         else
             button.gref.txt["text2"]:SetText("")
@@ -1646,6 +1674,8 @@ end
 
 function HealBot_Text_UpdateTestText(button)
       --HealBot_setCall("HealBot_Text_UpdateTestText", button)
+    local showHealth=hbv_Skins_GetFrameBoolean("BarText", "HLTHONBAR", button.framecol)
+        and not hbv_Skins_GetFrameBoolean("BarText", "HLTHMAXHIDE", button.framecol)
     button.gref.txt["text"]:SetText("")
     button.gref.txt["text2"]:SetText("")
     button.gref.txt["text3"]:SetText("")
@@ -1657,7 +1687,7 @@ function HealBot_Text_UpdateTestText(button)
         else
             testNameTxt=button.unit
         end
-        if hbv_Skins_GetFrameBoolean("BarText", "HLTHONBAR", button.framecol) and hbv_Skins_GetFrameVar("BarText", "HLTHTXTANCHOR", button.framecol) == 4 then
+        if showHealth and hbv_Skins_GetFrameVar("BarText", "HLTHTXTANCHOR", button.framecol) == 4 then
             if hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol) == 1 then
                 testNameTxt=testNameTxt.." 10K"
             elseif hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol) == 2 then
@@ -1668,7 +1698,7 @@ function HealBot_Text_UpdateTestText(button)
         end
         button.gref.txt["text"]:SetText(testNameTxt)
     end
-    if hbv_Skins_GetFrameBoolean("BarText", "HLTHONBAR", button.framecol) and hbv_Skins_GetFrameVar("BarText", "HLTHTXTANCHOR", button.framecol)~=4 then
+    if showHealth and hbv_Skins_GetFrameVar("BarText", "HLTHTXTANCHOR", button.framecol)~=4 then
         if hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol) == 1 then
             button.gref.txt["text2"]:SetText("10K") --  "..button.id.. "  "..button.unit);
         elseif hbv_Skins_GetFrameVar("BarText", "HLTHTYPE", button.framecol) == 2 then
