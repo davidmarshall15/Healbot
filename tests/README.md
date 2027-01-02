@@ -34,6 +34,7 @@ lua tests/target_event_refresh.lua
 lua tests/opacity.lua
 lua tests/tooltip.lua
 lua tests/health_text.lua
+lua tests/health_percent_outside.lua
 lua tests/targeted_option.lua
 lua tests/secret_values.lua
 lua tests/prediction.lua

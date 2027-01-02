@@ -311,12 +311,14 @@ local function Paint(row,event,info)
     row.nameText:SetTextColor(r,g,b,Get("BarTextCol",outOfRange and "NCOA" or "NCA"))
     r,g,b=SkinColour("BarTextCol","HLTH","HC")
     row.healthText:SetTextColor(r,g,b,Get("BarTextCol",outOfRange and "HCOA" or "HCA"))
+    row.percentText:SetTextColor(r,g,b,Get("BarTextCol",outOfRange and "HCOA" or "HCA"))
 
     local name=UnitName(unit)
     local showName=hbv_Skins_GetFrameBoolean("BarText","NAMEONBAR",frame)
     local showHealth=hbv_Skins_GetFrameBoolean("BarText","HLTHONBAR",frame)
     local combined=Get("BarText","HLTHTXTANCHOR")==4
     local healthText=""
+    local atMax=hbv_Skins_GetFrameBoolean("BarText","HLTHMAXHIDE",frame) and not secret(health) and not secret(maximum) and health==maximum
     if showHealth then
         local healthType=Get("BarText","HLTHTYPE")
         local withMax=healthType==1 and hbv_Skins_GetFrameBoolean("BarText","HLTHINCMAX",frame)
@@ -327,9 +329,12 @@ local function Paint(row,event,info)
         else
             healthText=string.format("%d%%",percent)
         end
-        if hbv_Skins_GetFrameBoolean("BarText","HLTHMAXHIDE",frame) and not secret(health) and not secret(maximum) and health==maximum then
-            healthText=""
-        end
+        if atMax then healthText="" end
+    end
+    if hbv_Skins_GetFrameBoolean("BarText","HLTHPTCOUT",frame) and not atMax and (secret(health) or health>0) then
+        row.percentText:SetFormattedText("%d%%",percent)
+    else
+        row.percentText:SetText("")
     end
     if combined and showName and showHealth then
         row.nameText:SetFormattedText("%s  %s",name,healthText)
@@ -393,6 +398,7 @@ local function ApplySkin()
         else
             SetTextPosition(health,bar,alignments[healthAnchor] or nameAlign,math.ceil(Get("BarText","HOFFSET2")*scale),math.ceil((-7+Get("BarText","HOFFSET"))*scale))
         end
+        HealBot_Text_LayoutPercentOutside(row.percentText,bar,frame)
     end
 end
 
@@ -563,6 +569,7 @@ local function CreateRow(mode,index)
     row.border:SetAllPoints()
     row.nameText=bar:CreateFontString(nil,"OVERLAY")
     row.healthText=bar:CreateFontString(nil,"OVERLAY")
+    row.percentText=bar:CreateFontString(nil,"OVERLAY")
     row:HookScript("OnShow",function(self) Paint(self); QueueBackdrop(self) end)
     row:HookScript("OnHide",function(self) ResetWarnings(self); QueueBackdrop(self) end)
     for _,event in ipairs({"UNIT_HEALTH","UNIT_MAXHEALTH","UNIT_NAME_UPDATE","UNIT_IN_RANGE_UPDATE","UNIT_POWER_UPDATE","UNIT_MAXPOWER","UNIT_DISPLAYPOWER","UNIT_AURA","UNIT_CONNECTION","UNIT_FLAGS"}) do

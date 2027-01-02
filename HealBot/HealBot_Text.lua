@@ -1020,6 +1020,11 @@ function HealBot_Text_setHealthText(button)
             HealBot_Text_UpdateText(button)
         end
     end
+    if not HealBot_Util_isMidnight(false) and hbv_Skins_GetFrameBoolean("BarText", "HLTHPTCOUT", button.framecol) then
+        -- Older clients skip the repaint while the text inside the bar is unchanged.
+        button.text.healthupdate=true
+        HealBot_Text_UpdateText(button)
+    end
 end
 
 function HealBot_Text_ClearOverHeals()
@@ -1503,6 +1508,56 @@ function HealBot_Text_UpdateAggroColour(button)
     button.gref.txt["text4"]:SetTextColor(button.text.ar, button.text.ag, button.text.ab, button.text.aa)
 end
 
+-- Percent outside the bar has its own text to the right of the health bar. It
+-- starts past the right hand aux bars, the bar outline and the frame's edge: the
+-- frame is 5 plus its padding wider than the bars on each side.
+function HealBot_Text_LayoutPercentOutside(text, bar, frame)
+      --HealBot_setCall("HealBot_Text_LayoutPercentOutside")
+    local scale=hbv_Skins_GetFrameVar("Frame", "SCALE", frame)
+    local auxRight=0
+    for x=1,9 do
+        if hbv_Aux_GetBarVar("USE", frame, x)>1 and hbv_Aux_GetBarVar("ANCHOR", frame, x) == 4 then
+            auxRight=math.max(auxRight, hbv_Aux_GetBarVar("DEPTH", frame, x)+hbv_Aux_GetBarVar("OFFSET", frame, x))
+        end
+    end
+    HealBot_Media_UpdateFont(text,
+                             hbv_Skins_GetFrameVar("BarText", "HFONT", frame),
+                             math.ceil(hbv_Skins_GetFrameVar("BarText", "HHEIGHT", frame)*scale),
+                             hbv_Skins_GetFrameVar("BarText", "HOUTLINE", frame),
+                             "Percent outside bar")
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    text:ClearAllPoints()
+    text:SetPoint("LEFT", bar, "RIGHT",
+                  math.ceil(auxRight*scale)+math.ceil(hbv_Skins_GetFrameVar("BarCol", "BOUT", frame)*scale)+hbv_Skins_GetFrameVar("Frame", "PADDING", frame)+6, 0)
+end
+
+local function HealBot_Text_PercentOutside(button)
+      --HealBot_setCall("HealBot_Text_PercentOutside", button)
+    if not button.gref.txt["percent"] then
+        button.gref.txt["percent"]=button.gref["Top"]:CreateFontString(nil, "OVERLAY")
+        HealBot_Text_LayoutPercentOutside(button.gref.txt["percent"], button.gref["Bar"], button.frame)
+    end
+    return button.gref.txt["percent"]
+end
+
+local function HealBot_Text_UpdatePercentOutside(button)
+      --HealBot_setCall("HealBot_Text_UpdatePercentOutside", button)
+    local show=hbv_Skins_GetFrameBoolean("BarText", "HLTHPTCOUT", button.framecol) and
+               (HealBot_issecretvalue(button.health.current) or button.health.current>0)
+    if show and not HealBot_Util_isMidnight(false) and hbv_Skins_GetFrameBoolean("BarText", "HLTHMAXHIDE", button.framecol) then
+        show=button.health.current~=button.health.max
+    end
+    if show then
+        local text=HealBot_Text_PercentOutside(button)
+        text:SetTextColor(button.text.hr, button.text.hg, button.text.hb, button.text.ha)
+        -- The percentage can be protected: only the client formats it.
+        text:SetFormattedText("%d%%", button.health.cpct)
+    elseif button.gref.txt["percent"] then
+        button.gref.txt["percent"]:SetText("")
+    end
+end
+
 local testNameTxt,vpR,vpG,vpB="",0,0,0
 function HealBot_Text_UpdateText(button)
       --HealBot_setCall("HealBot_Text_UpdateText", button)
@@ -1626,6 +1681,7 @@ function HealBot_Text_UpdateText(button)
         else
             button.gref.txt["text2"]:SetText("")
         end
+        HealBot_Text_UpdatePercentOutside(button)
     end
     if button.text.vphealthupdate then
         button.text.vphealthupdate=false
@@ -1676,6 +1732,13 @@ function HealBot_Text_UpdateTestText(button)
         else
             button.gref.txt["text2"]:SetText("(100%)");
         end
+    end
+    if hbv_Skins_GetFrameBoolean("BarText", "HLTHPTCOUT", button.framecol) then
+        local text=HealBot_Text_PercentOutside(button)
+        text:SetTextColor(button.gref.txt["text2"]:GetTextColor())
+        text:SetText("100%")
+    elseif button.gref.txt["percent"] then
+        button.gref.txt["percent"]:SetText("")
     end
     if button.framecol<10 then
         if not hbv_Skins_GetFrameBoolean("BarText", "TAGSTATEONLYTIP", button.framecol) and not tagWithName[button.frame] then

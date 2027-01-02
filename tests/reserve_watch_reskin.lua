@@ -23,7 +23,7 @@ local function graphic()
 end
 for i=1,40 do
     local row={unit="raid"..i,frame=1,healthBar=graphic(),background=graphic(),border=graphic(),
-        nameText=graphic(),healthText=graphic(),reserve=true,bindingGeneration=0}
+        nameText=graphic(),healthText=graphic(),percentText=graphic(),reserve=true,bindingGeneration=0}
     function row:GetFrameLevel() return 5 end
     function row:SetSize() sizeWrites=sizeWrites+1 end
     function row:Hide() end
@@ -39,6 +39,7 @@ e.HealBot_Media_retLuVars=function() return true end
 e.HealBot_Media_UpdateTexture=noop
 e.HealBot_Media_UpdateFont=function() fontWrites=fontWrites+1 end
 e.hbv_Skins_GetFrameVar=function() return 1 end
+e.HealBot_Text_LayoutPercentOutside=function(text) e.HealBot_Media_UpdateFont(text) end
 e.Healbot_Config_Skins={Current_Skin="Fixture",HealGroups={Fixture={}}}
 e.IsInRaid=function() return true end
 e.UnitExists=function(unit) return unit=="raid1" end
@@ -74,5 +75,5 @@ assert(sizeWrites==(baseline and 40 or 0) and fontWrites==(baseline and 80 or 0)
 local watchSizes,watchFonts=sizeWrites,fontWrites
 hooks.HealBot_Options_framesChanged()
 drain()
-assert(sizeWrites==watchSizes+40 and fontWrites==watchFonts+80,"real skin change failed to restyle raid")
+assert(sizeWrites==watchSizes+40 and fontWrites==watchFonts+(baseline and 80 or 120),"real skin change failed to restyle raid")
 print(string.format("%s: one watch edit -> %d row sizes and %d font applications; explicit skin change still visits 40 rows",baseline and "BASELINE" or "PASS",watchSizes,watchFonts))
