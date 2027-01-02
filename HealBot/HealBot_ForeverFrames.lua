@@ -44,6 +44,7 @@ function HealBot_Forever_RefreshTarget(button, field)
         button.text.healthcomplete=""
         button.gref.txt.text:SetText("")
         button.gref.txt.text2:SetText("")
+        if button.gref.txt.percent then button.gref.txt.percent:SetText("") end
         button.gref.Bar:SetValue(0)
         button.mana.current,button.mana.max,button.mana.pct,button.mana.hpct=0,0,0,0
         HealBot_Aux_setPowerBars(button)

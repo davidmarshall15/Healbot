@@ -50,7 +50,7 @@ local env=setmetatable({
 local paint=setfenv(assert(loadstring(source.."\nframe=1; return Paint")),env)()
 local aux=bar()
 local row={unit="raid39",healthBar=bar(),incomingBar=bar(),background=bar(),border=bar(),
-    nameText=bar(),healthText=bar(),skinPower={{bar=aux,text=bar(),alpha=1}},
+    nameText=bar(),healthText=bar(),percentText=bar(),skinPower={{bar=aux,text=bar(),alpha=1}},
     incomingCalculator={GetMaximumHealth=function() return numbers.maximum end,
         GetIncomingHeals=function() return numbers.amount,clamp end}}
 

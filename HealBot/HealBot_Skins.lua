@@ -843,6 +843,9 @@ function HealBot_Skins_ResetSkin(barType,button,numcols)
             end
             b.text.reset=false
         end
+        if b.gref.txt["percent"] then
+            HealBot_Text_LayoutPercentOutside(b.gref.txt["percent"], b.gref["Bar"], b.frame)
+        end
 
         if b.icon.reset then
             HealBot_Skins_UpdateBuffIcon(b,1,1,8)

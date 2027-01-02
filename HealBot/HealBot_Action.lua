@@ -4526,6 +4526,7 @@ function HealBot_Action_InitButton(button, prefix)
     button.gref.txt["text3"]:SetText("")
     button.gref.txt["text4"]:SetText("")
     button.gref.txt["text5"]:SetText("")
+    if button.gref.txt["percent"] then button.gref.txt["percent"]:SetText("") end
     button.text.nameupdate=true
     button.text.tagupdate=true
     button.text.healthupdate=true

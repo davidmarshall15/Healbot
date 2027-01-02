@@ -462,6 +462,9 @@ local function HealBot_Media_UpdateUsedButtonText(button)
                              ceil(hbv_Skins_GetFrameVar("BarText", "HHEIGHT", button.frame)*hbv_Skins_GetFrameVar("Frame", "SCALE", button.frame)), 
                              hbv_Skins_GetFrameVar("BarText", "HOUTLINE", button.frame),
                              "Media_UpdateUsedButtonText - BarText")
+    if button.gref.txt["percent"] then
+        HealBot_Text_LayoutPercentOutside(button.gref.txt["percent"], button.gref["Bar"], button.frame)
+    end
     HealBot_Media_UpdateFont(button.gref.txt["text3"], 
                              hbv_Skins_GetFrameVar("BarText", "SFONT", button.frame), 
                              ceil(hbv_Skins_GetFrameVar("BarText", "SHEIGHT", button.frame)*hbv_Skins_GetFrameVar("Frame", "SCALE", button.frame)), 
